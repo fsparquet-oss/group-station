@@ -760,10 +760,10 @@ export function ModificaScadenza({ ctx, azienda, s, onClose }) {
     <Modal title={f.id ? "Scadenza" : "Nuova scadenza"} onClose={onClose}>
       <div style={{ display: "grid", gap: 12 }}>
         <Field label="Cosa scade" value={f.titolo} onChange={set("titolo")} placeholder="Es. DURC Parquetti Group" />
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10 }}>
           <Field label="Tipo" value={f.tipo} onChange={set("tipo")} options={TIPI_SCADENZA.map(([v, l]) => ({ value: v, label: l }))} />
           <Field label="Data" type="date" value={f.data} onChange={set("data")} />
-          <Field label="Avvisami giorni prima" type="number" value={f.avviso_giorni} onChange={set("avviso_giorni")} />
+          <Field label="Avvisami (giorni prima)" type="number" value={f.avviso_giorni} onChange={set("avviso_giorni")} />
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
           <Field label="Importo (€)" type="number" value={f.importo} onChange={set("importo")} placeholder="Es. 6200" />
