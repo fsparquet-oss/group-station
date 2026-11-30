@@ -6,6 +6,7 @@ import { SceltaGiorno } from "./oggi";
 import { AnalisiSoldi, BachecaSpunti, SpeseFisse } from "./soldi";
 import { PianoBibbia } from "./bibbia";
 import { Rituale, PassoScomodo } from "./rituale";
+import { HabitTracker, MomentoGiorno } from "./tracker";
 
 // La mia vita: abitudini di ogni giorno, buste di risparmio e obiettivi personali. Visibile solo a Fabio.
 const AREE = ["Vita con Dio", "Famiglia", "Crescita", "Lavoro", "America", "Studio", "Corpo", "Vlog", "Viaggi", "Casa", "Auto", "Soldi", "Altro"];
@@ -75,7 +76,7 @@ export function PaginaVita({ ctx }) {
         </div>
       </div>
 
-      <Segment items={[["oggi", "Abitudini"], ["bibbia", "Bibbia in un anno"], ["soldi", "Soldi e buste"], ["fisse", "Spese fisse"], ["obiettivi", "Tutti gli obiettivi"]]} value={tab} onChange={setTab} style={{ display: "inline-flex", margin: "22px 0 4px" }} />
+      <Segment items={[["oggi", "Abitudini"], ["tracker", "Tracker"], ["bibbia", "Bibbia in un anno"], ["soldi", "Soldi e buste"], ["fisse", "Spese fisse"], ["obiettivi", "Tutti gli obiettivi"]]} value={tab} onChange={setTab} style={{ display: "inline-flex", margin: "22px 0 4px" }} />
 
       {tab === "oggi" && <>
       <PassoScomodo ctx={ctx} />
@@ -106,6 +107,7 @@ export function PaginaVita({ ctx }) {
         ))}
         {perArea.length === 0 && <Card><Vuoto>Nessuna abitudine. Premi "Modifica abitudini".</Vuoto></Card>}
       </div>
+      <div style={{ marginTop: 12 }}><MomentoGiorno ctx={ctx} /></div>
       <Rituale ctx={ctx} abitudini={abitudini} />
 
       </>}
@@ -122,6 +124,8 @@ export function PaginaVita({ ctx }) {
       </div>
 
       </>}
+
+      {tab === "tracker" && <HabitTracker ctx={ctx} abitudini={abitudini} />}
 
       {tab === "bibbia" && <PianoBibbia ctx={ctx} />}
 
