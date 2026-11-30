@@ -3,6 +3,7 @@ import { supabase } from "./supabase";
 import { salva, elimina } from "./db";
 import { OggiGruppo, ControlliAzienda, SceltaGiorno, ObiettiviNumerici, AlberoOrg } from "./oggi";
 import { OrgPillole, PercorsoObiettivi } from "./infografica";
+import { creaProssima } from "./cassa";
 import { C, Btn, Card, Field, Modal, Chip, Dot, Vuoto, griglia, Label, Tile, Segment, Fab, euro, num, data, oggi, giorniA, settimanaScorsa, spostaSettimana, nomeSettimana, esitoKpi, coloreEsito, etichetta } from "./ui";
 
 const COEFF_COSTO = 1.95; // costo azienda stimato = netto × 1,95 (da verificare col consulente del lavoro)
@@ -728,6 +729,7 @@ function Scadenze({ ctx, azienda, scrive }) {
                 <div style={{ fontSize: 16.5, fontWeight: 600, lineHeight: 1.3 }}>{s.titolo}</div>
                 <div style={{ fontSize: 13.5, color: C.grey, marginTop: 3 }}>{data(s.data)} · {manuale ? nomeTipo(s.tipo) : s.tipo === "revisione" ? "attrezzatura" : "persona"}{s.persona && manuale ? ` · ${s.persona.nome || s.persona.ruolo}` : ""}</div>
               </div>
+              {s.importo != null && <span style={{ fontSize: 15, fontWeight: 600, whiteSpace: "nowrap" }}>{euro(s.importo)}</span>}
               <Chip color={col === C.grey ? C.slate : col} bg={col === C.red ? "#f8e3e3" : col === C.amber ? "#fbf0dc" : C.soft} style={{ fontSize: 12.5, padding: "5px 11px" }}>{s.giorni < 0 ? `Scaduta da ${-s.giorni} gg` : s.giorni === 0 ? "Oggi" : `Tra ${s.giorni} gg`}</Chip>
             </div>
           );
@@ -746,7 +748,9 @@ export function ModificaScadenza({ ctx, azienda, s, onClose }) {
   const pers = ctx.d.persone.filter((p) => p.azienda_id === azienda.id && p.nome);
   const ok = async (rinnova) => {
     if (!f.titolo || !f.data) return alert("Scrivi titolo e data");
-    await salva("gs_scadenze", { id: f.id, azienda_id: azienda.id, titolo: f.titolo, tipo: f.tipo, data: f.data, avviso_giorni: Number(f.avviso_giorni) || 30, persona_id: f.persona_id ? Number(f.persona_id) : null, note: f.note || null, fatto: !!f.fatto });
+    const importo = f.importo === "" || f.importo == null ? null : Number(String(f.importo).replace(/\./g, "").replace(",", "."));
+    await salva("gs_scadenze", { id: f.id, azienda_id: azienda.id, titolo: f.titolo, tipo: f.tipo, data: f.data, avviso_giorni: Number(f.avviso_giorni) || 30, persona_id: f.persona_id ? Number(f.persona_id) : null, note: f.note || null, fatto: !!f.fatto, importo, ripeti: f.ripeti || null });
+    if (f.fatto && !s.fatto && f.ripeti && !rinnova) await creaProssima({ ...f, azienda_id: azienda.id, importo });
     if (rinnova) { const n = new Date(f.data + "T12:00:00"); n.setFullYear(n.getFullYear() + 1);
       await salva("gs_scadenze", { azienda_id: azienda.id, titolo: f.titolo, tipo: f.tipo, data: n.toISOString().slice(0, 10), avviso_giorni: Number(f.avviso_giorni) || 30, persona_id: f.persona_id ? Number(f.persona_id) : null, note: f.note || null }); }
     await ctx.ricarica(); onClose();
@@ -760,6 +764,10 @@ export function ModificaScadenza({ ctx, azienda, s, onClose }) {
           <Field label="Tipo" value={f.tipo} onChange={set("tipo")} options={TIPI_SCADENZA.map(([v, l]) => ({ value: v, label: l }))} />
           <Field label="Data" type="date" value={f.data} onChange={set("data")} />
           <Field label="Avvisami giorni prima" type="number" value={f.avviso_giorni} onChange={set("avviso_giorni")} />
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          <Field label="Importo (€)" type="number" value={f.importo} onChange={set("importo")} placeholder="Es. 6200" />
+          <Field label="Si ripete" value={f.ripeti || ""} onChange={set("ripeti")} options={[{ value: "", label: "No" }, { value: "mese", label: "Ogni mese" }, { value: "trimestre", label: "Ogni 3 mesi" }, { value: "anno", label: "Ogni anno" }]} />
         </div>
         <Field label="Riguarda (facoltativo)" value={f.persona_id ?? ""} onChange={set("persona_id")} options={[{ value: "", label: "— l'azienda" }, ...pers.map((p) => ({ value: p.id, label: p.nome }))]} />
         <Field label="Note" area={2} value={f.note} onChange={set("note")} />

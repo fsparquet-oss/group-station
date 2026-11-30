@@ -5,6 +5,7 @@ import { C, Btn, Card, Chip, Dot, Vuoto, Label, Anello, Linee, vetro, num, euro,
 import { tutteScadenze, coloreScad, OrgPerAzienda, ModificaScadenza, ModificaObiettivo } from "./views";
 import { OggiGruppo, statoControlli } from "./oggi";
 import { PercorsoObiettivi } from "./infografica";
+import { PianoCassa, NuovoIncasso, TimelineScadenze, segnaPagata } from "./cassa";
 
 const attiveDi = (ctx) => ctx.d.aziende.filter((a) => a.stato !== "in pausa" && (ctx.admin || ctx.d.accessi.some((x) => x.azienda_id === a.id && x.email.toLowerCase() === ctx.email)));
 const pctObiettivo = (o) => o.valore_attuale != null && o.valore_obiettivo ? Math.min(100, (Number(o.valore_attuale) / Number(o.valore_obiettivo)) * 100) : 0;
@@ -221,31 +222,29 @@ export function PaginaObiettivi({ ctx }) {
 }
 
 export function PaginaScadenze({ ctx }) {
-  const { d, vai } = ctx;
+  const { d } = ctx;
   const attive = attiveDi(ctx), ids = new Set(attive.map((a) => a.id));
   const lista = tutteScadenze(d).filter((s) => ids.has(s.azienda_id));
   const [nuova, setNuova] = useState(null);
+  const [mod, setMod] = useState(null);
+  const [incasso, setIncasso] = useState(false);
+  const parquetti = d.aziende.find((a) => a.id === 1) || attive[0];
   return (
     <>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 14, flexWrap: "wrap" }}>
-        <div style={{ fontSize: 13.5, color: C.grey }}>Tutte le scadenze del gruppo. Fine prova, contratti e revisioni arrivano da soli.</div>
-        {ctx.admin && <Btn onClick={() => setNuova({ azienda_id: attive[0]?.id, tipo: "durc", avviso_giorni: 30 })}>+ Scadenza</Btn>}
+      <div style={{ display: "grid", gridTemplateColumns: ctx.mobile ? "1fr" : "1fr 1.2fr", gap: 16, alignItems: "start" }}>
+        <PianoCassa ctx={ctx} onIncasso={() => setIncasso(true)} />
+        <div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "2px 2px 12px" }}>
+            <Label>Prossime scadenze</Label>
+            {ctx.admin && <Btn small onClick={() => setNuova({ azienda_id: parquetti?.id, tipo: "f24", avviso_giorni: 30 })}>+ Scadenza</Btn>}
+          </div>
+          <TimelineScadenze ctx={ctx} lista={lista} onApri={setMod} onPagata={(s) => segnaPagata(ctx, s)} />
+          <div style={{ fontSize: 12, color: C.grey, margin: "10px 4px 0" }}>Rosso entro 7 giorni · giallo entro 30 · verde oltre. Tocca il pallino quando è pagata.</div>
+        </div>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: ctx.mobile ? "1fr 1fr" : "repeat(4, 1fr)", gap: 12 }}>
-        {lista.map((s) => {
-          const urgente = s.giorni <= (s.avviso_giorni ?? 30), az = d.aziende.find((a) => a.id === s.azienda_id);
-          return (
-            <div key={s.id || s.chiave} onClick={() => vai({ tipo: "azienda", id: s.azienda_id, tab: "scadenze" })} style={{ background: C.card, borderRadius: 20, padding: 14, minHeight: 140, display: "flex", flexDirection: "column", cursor: "pointer", position: "relative", overflow: "hidden" }}>
-              <div style={{ display: "flex", justifyContent: "space-between" }}><Campanella size={19} /><span style={{ fontSize: 11, color: C.grey }}>{az?.nome}</span></div>
-              <div style={{ fontSize: 14, fontWeight: 500, marginTop: 12, lineHeight: 1.3, paddingRight: 28 }}>{s.titolo}</div>
-              <div style={{ fontSize: 11.5, color: C.grey, marginTop: "auto", paddingTop: 8 }}>{data(s.data)}</div>
-              <div style={{ position: "absolute", right: 0, bottom: 0, width: 46, height: 40, borderRadius: "16px 0 0 0", background: s.giorni < 0 ? C.red : urgente ? C.text : C.soft, color: urgente || s.giorni < 0 ? "#fff" : C.slate, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10.5, fontWeight: 600 }}>{s.giorni < 0 ? `-${-s.giorni}g` : `${s.giorni}g`}</div>
-            </div>
-          );
-        })}
-      </div>
-      {lista.length === 0 && <Card><Vuoto>Nessuna scadenza.</Vuoto></Card>}
       {nuova && <SceltaAziendaScadenza ctx={ctx} aziende={attive} s={nuova} onClose={() => setNuova(null)} />}
+      {mod && <ModificaScadenza ctx={ctx} azienda={d.aziende.find((a) => a.id === mod.azienda_id)} s={mod} onClose={() => setMod(null)} />}
+      {incasso && <NuovoIncasso ctx={ctx} onClose={() => setIncasso(false)} />}
     </>
   );
 }
