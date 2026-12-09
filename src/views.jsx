@@ -4,7 +4,7 @@ import { salva, elimina } from "./db";
 import { OggiGruppo, ControlliAzienda, SceltaGiorno, ObiettiviNumerici, AlberoOrg } from "./oggi";
 import { OrgPillole, PercorsoObiettivi } from "./infografica";
 import { creaProssima } from "./cassa";
-import { C, Btn, Card, Field, Modal, Chip, Dot, Vuoto, griglia, Label, Tile, Segment, Fab, euro, num, data, oggi, giorniA, settimanaScorsa, spostaSettimana, nomeSettimana, esitoKpi, coloreEsito, etichetta } from "./ui";
+import { LogoAz, C, Btn, Card, Field, Modal, Chip, Dot, Vuoto, griglia, Label, Tile, Segment, Fab, euro, num, data, oggi, giorniA, settimanaScorsa, spostaSettimana, nomeSettimana, esitoKpi, coloreEsito, etichetta } from "./ui";
 
 const COEFF_COSTO = 1.95; // costo azienda stimato = netto × 1,95 (da verificare col consulente del lavoro)
 const CHECKLIST = [
@@ -96,7 +96,7 @@ export function Home({ ctx }) {
         <div style={{ fontSize: 13.5, color: C.grey, marginBottom: 12 }}>Tocca il numero sottolineato per aggiornarlo.</div>
         {attive.filter((a) => d.obiettivi.some((o) => o.azienda_id === a.id && o.valore_obiettivo != null)).map((a) => (
           <div key={a.id} style={{ marginBottom: 18 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 9, margin: "0 0 10px 4px" }}><Dot color={a.colore} size={11} /><b style={{ fontSize: 19, fontWeight: 600 }}>{a.nome}</b></div>
+            <div style={{ display: "flex", alignItems: "center", gap: 9, margin: "0 0 10px 4px" }}><LogoAz a={a} size={28} /><b style={{ fontSize: 19, fontWeight: 600 }}>{a.nome}</b></div>
             <PercorsoObiettivi ctx={ctx} lista={d.obiettivi.filter((o) => o.azienda_id === a.id && o.valore_obiettivo != null)} scrive={ctx.puoScrivere(a.id)} />
           </div>
         ))}
@@ -126,7 +126,7 @@ export function Home({ ctx }) {
           return (
             <Card key={a.id} onClick={() => vai({ tipo: "azienda", id: a.id, tab: "oggi" })} style={{ cursor: "pointer", padding: 18 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
-                <span style={{ fontSize: 12, color: C.grey, fontWeight: 600 }}>{String(i + 1).padStart(2, "0")}</span><Dot color={a.colore} size={10} />
+                <span style={{ fontSize: 12, color: C.grey, fontWeight: 600 }}>{String(i + 1).padStart(2, "0")}</span><LogoAz a={a} size={26} />
                 <b style={{ fontSize: 19, fontWeight: 600, flex: 1 }}>{a.nome}</b><Dot color={stato} size={13} />
               </div>
               {kpi.length > 0 ? <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>{kpi.slice(0, 4).map((k) => <TileKpi key={k.id} k={k} v={valoreKpi(d, k, sett)} small />)}</div>
@@ -166,7 +166,7 @@ export function OrgPerAzienda({ ctx, aziende }) {
   return (
     <>
       <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 4, marginBottom: 14 }}>
-        {aziende.map((a) => <button key={a.id} onClick={() => setScelta(a.id)} style={{ border: "none", borderRadius: 999, padding: "9px 15px", fontSize: 14, whiteSpace: "nowrap", display: "flex", alignItems: "center", gap: 8, background: scelta === a.id ? C.text : C.card, color: scelta === a.id ? "#fff" : C.text }}><Dot color={a.colore} size={9} />{a.nome}</button>)}
+        {aziende.map((a) => <button key={a.id} onClick={() => setScelta(a.id)} style={{ border: "none", borderRadius: 999, padding: "9px 15px", fontSize: 14, whiteSpace: "nowrap", display: "flex", alignItems: "center", gap: 8, background: scelta === a.id ? C.text : C.card, color: scelta === a.id ? "#fff" : C.text }}><LogoAz a={a} size={20} />{a.nome}</button>)}
         <button onClick={() => setScelta("gruppo")} style={{ border: "none", borderRadius: 999, padding: "9px 15px", fontSize: 14, whiteSpace: "nowrap", background: scelta === "gruppo" ? C.text : C.card, color: scelta === "gruppo" ? "#fff" : C.slate }}>Tutto il gruppo</button>
       </div>
       {scelta === "gruppo" || !az ? <OrgGruppo ctx={ctx} aziende={aziende} /> : <>
@@ -227,7 +227,7 @@ function OrgGruppo({ ctx, aziende }) {
     return (
       <div style={{ width: 194, flexShrink: 0 }}>
         <div onClick={() => ctx.vai({ tipo: "azienda", id: c.a.id, tab: "organigramma" })} style={{ background: C.text, color: "#fff", borderRadius: 14, padding: "10px 12px", cursor: "pointer", marginBottom: 8 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 7 }}><span style={{ width: 10, height: 10, borderRadius: "50%", background: c.a.colore }} /><b style={{ fontSize: 14.5 }}>{c.titolo}</b></div>
+          <div style={{ display: "flex", alignItems: "center", gap: 7 }}><LogoAz a={c.a} size={22} /><b style={{ fontSize: 14.5 }}>{c.titolo}</b></div>
           <div style={{ fontSize: 11, color: "rgba(255,255,255,.6)", marginTop: 3 }}>{c.pers.length} ruoli · {vu} da coprire</div>
         </div>
         <div style={{ display: "grid", gap: 6 }}>{radici.map((p) => <Ramo key={p.id} p={p} pers={c.pers} />)}</div>
@@ -274,7 +274,7 @@ export function Azienda({ ctx, azienda, tab, setTab }) {
   return (
     <>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginTop: -12, marginBottom: 16 }}>
-        <div style={{ fontSize: 14, color: C.grey, display: "flex", alignItems: "center", gap: 8 }}><span style={{ width: 9, height: 9, borderRadius: "50%", background: azienda.colore }} />{azienda.descrizione}{azienda.stato === "in pausa" ? ` · in pausa${azienda.pausa_fino ? " fino al " + data(azienda.pausa_fino) : ""}` : ""}</div>
+        <div style={{ fontSize: 14, color: C.grey, display: "flex", alignItems: "center", gap: 8 }}><LogoAz a={azienda} size={30} />{azienda.descrizione}{azienda.stato === "in pausa" ? ` · in pausa${azienda.pausa_fino ? " fino al " + data(azienda.pausa_fino) : ""}` : ""}</div>
         {ctx.admin && <Btn variant="ghost" small onClick={() => setModAz(true)}>Impostazioni</Btn>}
       </div>
       <Segment items={TABS} value={tab === "panoramica" ? "oggi" : tab} onChange={setTab} style={{ marginBottom: 18 }} />
@@ -296,7 +296,7 @@ function ModificaAzienda({ ctx, azienda, onClose }) {
   const s = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
   const ok = async () => {
     if (!f.nome) return alert("Scrivi il nome dell'azienda");
-    const r = await salva("gs_aziende", { id: f.id, nome: f.nome, descrizione: f.descrizione, colore: f.colore, stato: f.stato, pausa_fino: f.pausa_fino || null, ordine: f.ordine ?? 0 });
+    const r = await salva("gs_aziende", { id: f.id, nome: f.nome, descrizione: f.descrizione, colore: f.colore, logo: f.logo || null, stato: f.stato, pausa_fino: f.pausa_fino || null, ordine: f.ordine ?? 0 });
     await ctx.ricarica(); onClose();
     if (!f.id) ctx.vai({ tipo: "azienda", id: r.id, tab: "organigramma" });
   };
@@ -309,6 +309,21 @@ function ModificaAzienda({ ctx, azienda, onClose }) {
           <Field label="Stato" value={f.stato} onChange={s("stato")} options={[{ value: "attiva", label: "Attiva" }, { value: "in pausa", label: "In pausa" }]} />
           <Field label="In pausa fino al" type="date" value={f.pausa_fino} onChange={s("pausa_fino")} />
           <Field label="Colore" type="color" value={f.colore} onChange={s("colore")} />
+        </div>
+        <div>
+          <span style={etichetta}>Logo</span>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <LogoAz a={{ ...f, stato: "attiva" }} size={56} />
+            <label style={{ border: "none", borderRadius: 999, padding: "9px 15px", fontSize: 14, background: C.card, cursor: "pointer" }}>
+              {f.logo ? "Cambia logo" : "Carica logo"}
+              <input type="file" accept="image/*,.svg" style={{ display: "none" }} onChange={(e) => {
+                const file = e.target.files?.[0]; if (!file) return;
+                if (file.size > 400000) return alert("Logo troppo pesante: usa un'immagine sotto i 400 KB (meglio SVG o PNG).");
+                const r = new FileReader(); r.onload = () => setF((x) => ({ ...x, logo: r.result })); r.readAsDataURL(file);
+              }} />
+            </label>
+            {f.logo && <button onClick={() => setF((x) => ({ ...x, logo: null }))} style={{ border: "none", background: "none", color: C.grey, fontSize: 13 }}>Togli</button>}
+          </div>
         </div>
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}><Btn variant="soft" onClick={onClose}>Annulla</Btn><Btn onClick={ok}>Salva</Btn></div>
       </div>

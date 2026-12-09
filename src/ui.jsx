@@ -170,6 +170,16 @@ export function Chip({ children, color = C.slate, bg, style, onClick }) {
 
 export const Dot = ({ color, size = 8 }) => <span style={{ width: size, height: size, borderRadius: "50%", background: color, display: "inline-block", flexShrink: 0 }} />;
 
+// Logo originale dell'azienda accanto al nome (se manca, il pallino del suo colore)
+export function LogoAz({ a, size = 22 }) {
+  if (!a) return null;
+  const pausa = a.stato === "in pausa";
+  if (!a.logo) return <span style={{ width: size, height: size, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Dot color={pausa ? C.line : a.colore} size={Math.max(7, Math.round(size * 0.42))} /></span>;
+  return <span title={a.nome} style={{ width: size, height: size, borderRadius: Math.round(size * 0.28), background: "#fff", boxShadow: "inset 0 0 0 1px rgba(0,0,0,.06)", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0, overflow: "hidden", filter: pausa ? "grayscale(1)" : "none", opacity: pausa ? 0.55 : 1 }}>
+    <img src={a.logo} alt="" style={{ width: "82%", height: "82%", objectFit: "contain" }} />
+  </span>;
+}
+
 export function Vuoto({ children }) {
   return <div style={{ fontSize: 13.5, color: C.grey, padding: "18px 0", textAlign: "center" }}>{children}</div>;
 }

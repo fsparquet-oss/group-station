@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "./supabase";
-import { C, Logo, Btn, Card, Field, Vuoto, settimanaScorsa, oggi, vetro, blur } from "./ui";
+import { C, Logo, LogoAz, Btn, Card, Field, Vuoto, settimanaScorsa, oggi, vetro, blur } from "./ui";
 import { Azienda, Accessi, scadenzeVicine } from "./views";
 import { Dashboard, PaginaOggi, PaginaObiettivi, PaginaOrg, PaginaScadenze } from "./dashboard";
 import { PaginaVita } from "./vita";
@@ -139,7 +139,7 @@ export default function App() {
       </button>
       {voci.map(([k, l]) => vocePill(vista.tipo === k || (k === "home" && vista.tipo === "home"), () => vai({ tipo: k }), <><Icona k={k} />{l}</>, k))}
       {titoloSez("Aziende")}
-      {visibili.map((a) => vocePill(azienda?.id === a.id, () => vai({ tipo: "azienda", id: a.id, tab: "oggi" }), <><span style={{ width: 9, height: 9, borderRadius: "50%", background: a.stato === "in pausa" ? C.line : a.colore, marginLeft: 4, marginRight: 4 }} /><span style={{ color: azienda?.id === a.id ? "#fff" : a.stato === "in pausa" ? C.grey : C.text }}>{a.nome}</span></>, "a" + a.id))}
+      {visibili.map((a) => vocePill(azienda?.id === a.id, () => vai({ tipo: "azienda", id: a.id, tab: "oggi" }), <><LogoAz a={a} size={22} /><span style={{ color: azienda?.id === a.id ? "#fff" : a.stato === "in pausa" ? C.grey : C.text }}>{a.nome}</span></>, "a" + a.id))}
       {haVita && <>{titoloSez("Personale")}{vocePill(vista.tipo === "vita", () => vai({ tipo: "vita" }), <><Icona k="vita" />La mia vita</>, "vita")}</>}
       {admin && <>{titoloSez("Gestione")}{vocePill(vista.tipo === "accessi", () => vai({ tipo: "accessi" }), <><Icona k="accessi" />Accessi</>, "acc")}</>}
       <div style={{ flex: 1, minHeight: 20 }} />

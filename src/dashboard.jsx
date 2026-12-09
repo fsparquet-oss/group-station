@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { supabase } from "./supabase";
 import { salva } from "./db";
-import { C, Btn, Card, Chip, Dot, Vuoto, Label, Anello, Linee, vetro, num, euro, data, oggi, giorniA } from "./ui";
+import { C, LogoAz, Btn, Card, Chip, Dot, Vuoto, Label, Anello, Linee, vetro, num, euro, data, oggi, giorniA } from "./ui";
 import { tutteScadenze, coloreScad, OrgPerAzienda, ModificaScadenza, ModificaObiettivo } from "./views";
 import { OggiGruppo, statoControlli } from "./oggi";
 import { PercorsoObiettivi } from "./infografica";
@@ -165,7 +165,7 @@ export function Dashboard({ ctx }) {
           return (
             <div key={a.id} onClick={() => vai({ tipo: "azienda", id: a.id, tab: "oggi" })} style={{ background: C.dark, color: "#fff", borderRadius: 22, padding: 18, cursor: "pointer" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-                <div style={{ fontSize: 16, fontWeight: 500 }}>{a.nome}</div>
+                <div style={{ display: "flex", alignItems: "center", gap: 9, fontSize: 16, fontWeight: 500 }}><LogoAz a={a} size={26} />{a.nome}</div>
                 <Anello pct={t ? (f / t) * 100 : 0} size={30} spessore={2.5} testo={`${f}/${t}`} />
               </div>
               <div style={{ fontSize: 12.5, color: "rgba(255,255,255,.7)", marginTop: 6, display: "flex", alignItems: "center", gap: 7 }}><Dot color={a.colore} size={6} />{t && f === t ? "Controlli completati" : "Controlli in corso"}</div>
