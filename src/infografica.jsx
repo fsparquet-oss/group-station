@@ -46,15 +46,19 @@ export function OrgPillole({ pers, colore, onApri, zoom = "adatta" }) {
   const ids = new Set(pers.map((p) => p.id));
   const figli = (id) => pers.filter((p) => id === null ? !p.responsabile_id || !ids.has(p.responsabile_id) : p.responsabile_id === id);
   // chi non ha nessuno sotto sta in colonna, così il diagramma non diventa troppo largo
+  // ruoli allo stesso livello raccolti in un riquadro: nessuna linea tra loro, così non sembra che uno stia sotto l'altro
   const Colonna = ({ lista }) => (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
-      {lista.map((f, i) => <React.Fragment key={f.id}>{i > 0 && <Giu h={10} />}<Pillola p={f} colore={colore} onApri={onApri} /></React.Fragment>)}
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, background: "rgba(17,22,25,.035)", borderRadius: 34, padding: "4px 8px 12px" }}>
+      <div style={{ fontSize: 10.5, color: C.grey, letterSpacing: 0.4, textTransform: "uppercase", marginTop: 6 }}>Stesso livello</div>
+      {lista.map((f) => <Pillola key={f.id} p={f} colore={colore} onApri={onApri} />)}
     </div>
   );
   const Nodo = ({ p, radice }) => {
     const sotto = figli(p.id);
     const foglie = sotto.filter((f) => figli(f.id).length === 0), rami = sotto.filter((f) => figli(f.id).length > 0);
-    const gruppi = [...rami.map((f) => ({ k: f.id, nodo: f })), ...(foglie.length === 1 ? [{ k: "f" + foglie[0].id, nodo: foglie[0] }] : foglie.length ? [{ k: "c" + p.id, colonna: foglie }] : [])];
+    // pochi ruoli singoli accanto a rami veri: ognuno con la sua linea (es. Marketing e Amministrazione sotto il Direttore)
+    const separati = foglie.length === 1 || (rami.length > 0 && foglie.length <= 3);
+    const gruppi = [...rami.map((f) => ({ k: f.id, nodo: f })), ...(separati ? foglie.map((f) => ({ k: "f" + f.id, nodo: f })) : foglie.length ? [{ k: "c" + p.id, colonna: foglie }] : [])];
     return (
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
         <Pillola p={p} colore={colore} onApri={onApri} radice={radice} />
