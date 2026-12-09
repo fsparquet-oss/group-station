@@ -155,6 +155,49 @@ export function Home({ ctx }) {
 }
 
 // Organigramma diviso per azienda: scegli l'azienda e vedi il suo diagramma a pillole
+export const FASI = { 1: { corto: "Subito", lungo: "Subito (0–12 mesi)" }, 2: { corto: "1–3 anni", lungo: "Tra 1 e 3 anni" }, 3: { corto: "3–5 anni", lungo: "Tra 3 e 5 anni (per i 20 milioni)" } };
+
+// Chi cercare per primo per staccarti, e quanto costa ogni fase dell'organigramma da 20 milioni
+function PianoStacco({ ctx, aziende }) {
+  const { d } = ctx;
+  const [aperto, setAperto] = useState(true);
+  const ids = new Set(aziende.map((a) => a.id));
+  const tutte = d.persone.filter((p) => ids.has(p.azienda_id));
+  const prime = tutte.filter((p) => p.priorita && !p.nome).sort((a, b) => a.priorita - b.priorita);
+  const costoDi = (lista) => lista.reduce((t, p) => t + (Number(p.costo_mensile) || 0), 0);
+  const fasi = [1, 2, 3].map((f) => { const l = tutte.filter((p) => p.fase === f); const vu = l.filter((p) => !p.nome); return { f, ruoli: l.length, vuoti: vu.length, costo: costoDi(vu) }; });
+  if (!prime.length && !tutte.some((p) => p.fase)) return null;
+  return (
+    <Card style={{ padding: 18, marginBottom: 14 }}>
+      <div onClick={() => setAperto(!aperto)} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer" }}>
+        <div><b style={{ fontSize: 17 }}>Piano per staccarti</b><div style={{ fontSize: 12.5, color: C.grey, marginTop: 2 }}>Organigramma del gruppo da 20 milioni in 5 anni · chi cercare e in che ordine</div></div>
+        <span style={{ color: C.grey, fontSize: 13 }}>{aperto ? "Chiudi" : "Apri"}</span>
+      </div>
+      {aperto && <>
+        <div style={{ display: "grid", gridTemplateColumns: ctx.mobile ? "1fr" : "repeat(3, 1fr)", gap: 8, marginTop: 14 }}>
+          {fasi.map((x) => (
+            <div key={x.f} style={{ background: x.f === 1 ? C.text : C.soft, color: x.f === 1 ? "#fff" : C.text, borderRadius: 16, padding: "12px 14px" }}>
+              <div style={{ fontSize: 12, opacity: 0.7 }}>{FASI[x.f].lungo}</div>
+              <div style={{ fontSize: 22, fontWeight: 600, marginTop: 4 }}>{x.vuoti} <span style={{ fontSize: 13, fontWeight: 400, opacity: 0.7 }}>da cercare su {x.ruoli}</span></div>
+              <div style={{ fontSize: 12.5, opacity: 0.75, marginTop: 2 }}>{x.costo ? `≈ ${euro(x.costo)}/mese di costo in più` : "—"}</div>
+            </div>
+          ))}
+        </div>
+        {prime.length > 0 && <div style={{ marginTop: 14 }}>
+          <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>Chi cercare per primo</div>
+          {prime.map((p) => { const a = aziende.find((x) => x.id === p.azienda_id); return (
+            <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 0", borderTop: `1px solid ${C.line}` }}>
+              <span style={{ width: 26, height: 26, borderRadius: "50%", background: p.priorita <= 3 ? C.red : C.text, color: "#fff", fontSize: 12.5, fontWeight: 600, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{p.priorita}</span>
+              <LogoAz a={a} size={22} />
+              <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 14.5, fontWeight: 600 }}>{p.ruolo}</div><div style={{ fontSize: 12, color: C.grey, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{(p.compiti || "").split("\n")[0]}</div></div>
+              {p.costo_mensile ? <span style={{ fontSize: 12.5, color: C.grey, whiteSpace: "nowrap" }}>≈ {euro(p.costo_mensile)}/mese</span> : null}
+            </div>); })}
+        </div>}
+      </>}
+    </Card>
+  );
+}
+
 export function OrgPerAzienda({ ctx, aziende }) {
   const { d } = ctx;
   const prima = aziende.find((a) => !/direzione/i.test(a.nome)) || aziende[0];
@@ -169,6 +212,7 @@ export function OrgPerAzienda({ ctx, aziende }) {
         {aziende.map((a) => <button key={a.id} onClick={() => setScelta(a.id)} style={{ border: "none", borderRadius: 999, padding: "9px 15px", fontSize: 14, whiteSpace: "nowrap", display: "flex", alignItems: "center", gap: 8, background: scelta === a.id ? C.text : C.card, color: scelta === a.id ? "#fff" : C.text }}><LogoAz a={a} size={20} />{a.nome}</button>)}
         <button onClick={() => setScelta("gruppo")} style={{ border: "none", borderRadius: 999, padding: "9px 15px", fontSize: 14, whiteSpace: "nowrap", background: scelta === "gruppo" ? C.text : C.card, color: scelta === "gruppo" ? "#fff" : C.slate }}>Tutto il gruppo</button>
       </div>
+      <PianoStacco ctx={ctx} aziende={aziende} />
       {scelta === "gruppo" || !az ? <OrgGruppo ctx={ctx} aziende={aziende} /> : <>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10, marginBottom: 12 }}>
           <Tile n={1} label="Ruoli" value={pers.length} />
@@ -189,7 +233,7 @@ function OrgGruppo({ ctx, aziende }) {
   const L = C.line;
   const dir = aziende.find((a) => /direzione/i.test(a.nome));
   const persDir = dir ? d.persone.filter((p) => p.azienda_id === dir.id) : [];
-  const capo = persDir.find((p) => /ceo/i.test(p.ruolo)) || persDir.find((p) => !p.responsabile_id);
+  const capo = persDir.find((p) => /presidente|ceo/i.test(p.ruolo)) || persDir.find((p) => !p.responsabile_id);
   const cima = [];
   for (let x = capo; x; x = persDir.find((p) => p.id === x.responsabile_id)) cima.unshift(x);
   const colonne = [
@@ -552,7 +596,8 @@ export function SchedaPersona({ ctx, azienda, scrive, p, onClose }) {
       const riga = { id: f.id, azienda_id: azienda.id, nome: f.nome?.trim() || null, ruolo: f.ruolo, responsabile_id: f.responsabile_id ? Number(f.responsabile_id) : null,
         email: f.email?.trim().toLowerCase() || null, telefono: f.telefono || null, compiti: f.compiti || null, tipo_contratto: f.tipo_contratto || null,
         data_assunzione: f.data_assunzione || null, fine_prova: f.fine_prova || null, scadenza_contratto: f.scadenza_contratto || null,
-        netto_mensile: n(f.netto_mensile), costo_mensile: costoStimato ?? n(f.costo_mensile), ricavo_atteso: n(f.ricavo_atteso), ordine: f.ordine ?? d.persone.length };
+        netto_mensile: n(f.netto_mensile), costo_mensile: costoStimato ?? n(f.costo_mensile), ricavo_atteso: n(f.ricavo_atteso), ordine: f.ordine ?? d.persone.length,
+        fase: f.fase ? Number(f.fase) : null, priorita: n(f.priorita) };
       const salvata = await salva("gs_persone", riga);
       // Prima volta che la casella ha un nome: parte la checklist di inserimento
       if (salvata.nome && !p.nome && !check.length) {
@@ -631,6 +676,8 @@ export function SchedaPersona({ ctx, azienda, scrive, p, onClose }) {
           <Field label="Data di inizio" type="date" value={f.data_assunzione} onChange={s("data_assunzione")} />
           <Field label="Fine periodo di prova" type="date" value={f.fine_prova} onChange={s("fine_prova")} />
           <Field label="Scadenza contratto" type="date" value={f.scadenza_contratto} onChange={s("scadenza_contratto")} />
+          <Field label="Quando serve" value={f.fase ?? ""} onChange={s("fase")} options={[{ value: "", label: "—" }, ...Object.entries(FASI).map(([k, v]) => ({ value: k, label: v.lungo }))]} />
+          <Field label="Ordine di ricerca (1 = per primo)" type="number" value={f.priorita} onChange={s("priorita")} />
           <Field label="Netto mensile €" type="number" value={f.netto_mensile} onChange={s("netto_mensile")} hint={costoStimato ? `Costo azienda stimato ${euro(costoStimato)}` : "Costo stimato = netto × 1,95"} />
           {!costoStimato && <Field label="Costo azienda €/mese" type="number" value={f.costo_mensile} onChange={s("costo_mensile")} />}
           <Field label="Fatturato che deve portare €/mese" type="number" value={f.ricavo_atteso} onChange={s("ricavo_atteso")} />

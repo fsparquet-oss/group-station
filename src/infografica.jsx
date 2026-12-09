@@ -24,6 +24,7 @@ function Pillola({ p, colore, onApri, radice }) {
             <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden><circle cx="12" cy="8.5" r="4.2" fill={radice ? colore : C.slate} /><path d="M3.8 21c.6-4.3 4-6.8 8.2-6.8s7.6 2.5 8.2 6.8" fill={radice ? colore : C.slate} /></svg>
           )}
         </div>
+        {vuota && (p.priorita || p.fase) ? <div style={{ position: "absolute", top: 8, right: 10, fontSize: 10, fontWeight: 600, borderRadius: 999, padding: "2px 7px", background: p.priorita ? C.red : p.fase === 1 ? C.text : "#e8e7e4", color: p.priorita || p.fase === 1 ? "#fff" : C.slate }}>{p.priorita ? `#${p.priorita}` : ["", "Subito", "1–3 anni", "3–5 anni"][p.fase]}</div> : null}
         <div style={{ fontSize: 15, fontWeight: 600, color: vuota ? C.grey : colore, lineHeight: 1.2 }}>{p.nome || "Da coprire"}</div>
         <div style={{ fontSize: 12.5, color: C.slate, marginTop: 6, lineHeight: 1.35 }}>{p.ruolo}</div>
         {p.compiti && <div style={{ fontSize: 10.5, color: "#a9a8a5", marginTop: 7, lineHeight: 1.35, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{p.compiti.split("\n")[0]}</div>}
