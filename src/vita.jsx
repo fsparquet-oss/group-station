@@ -8,6 +8,7 @@ import { PianoBibbia } from "./bibbia";
 import { Rituale, PassoScomodo } from "./rituale";
 import { HabitTracker, MomentoGiorno } from "./tracker";
 import { Plancia } from "./plancia";
+import { Salute } from "./salute";
 
 // La mia vita: abitudini di ogni giorno, buste di risparmio e obiettivi personali. Visibile solo a Fabio.
 const AREE = ["Vita con Dio", "Famiglia", "Crescita", "Lavoro", "America", "Studio", "Corpo", "Vlog", "Viaggi", "Casa", "Auto", "Soldi", "Altro"];
@@ -77,7 +78,7 @@ export function PaginaVita({ ctx }) {
         </div>
       </div>}
 
-      <Segment items={[["plancia", "Plancia"], ["oggi", "Abitudini"], ["tracker", "Tracker"], ["bibbia", "Bibbia in un anno"], ["soldi", "Soldi e buste"], ["fisse", "Spese fisse"], ["obiettivi", "Tutti gli obiettivi"]]} value={tab} onChange={setTab} style={{ display: "inline-flex", margin: tab === "plancia" ? "0 0 4px" : "22px 0 4px", maxWidth: "100%", overflowX: "auto" }} />
+      <Segment items={[["plancia", "Plancia"], ["oggi", "Abitudini"], ["tracker", "Tracker"], ["salute", "Salute"], ["bibbia", "Bibbia in un anno"], ["soldi", "Soldi e buste"], ["fisse", "Spese fisse"], ["obiettivi", "Tutti gli obiettivi"]]} value={tab} onChange={setTab} style={{ display: "inline-flex", margin: tab === "plancia" ? "0 0 4px" : "22px 0 4px", maxWidth: "100%", overflowX: "auto" }} />
 
       {tab === "plancia" && <Plancia ctx={ctx} abitudini={abitudini} />}
 
@@ -127,6 +128,8 @@ export function PaginaVita({ ctx }) {
       </div>
 
       </>}
+
+      {tab === "salute" && <Salute ctx={ctx} />}
 
       {tab === "tracker" && <HabitTracker ctx={ctx} abitudini={abitudini} />}
 
