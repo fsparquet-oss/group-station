@@ -7,6 +7,7 @@ import { AnalisiSoldi, BachecaSpunti, SpeseFisse } from "./soldi";
 import { PianoBibbia } from "./bibbia";
 import { Rituale, PassoScomodo } from "./rituale";
 import { HabitTracker, MomentoGiorno } from "./tracker";
+import { Plancia } from "./plancia";
 
 // La mia vita: abitudini di ogni giorno, buste di risparmio e obiettivi personali. Visibile solo a Fabio.
 const AREE = ["Vita con Dio", "Famiglia", "Crescita", "Lavoro", "America", "Studio", "Corpo", "Vlog", "Viaggi", "Casa", "Auto", "Soldi", "Altro"];
@@ -24,7 +25,7 @@ export function PaginaVita({ ctx }) {
   const messo = buste.reduce((s, o) => s + Number(o.valore_attuale || 0), 0);
   const traguardo = buste.reduce((s, o) => s + Number(o.valore_obiettivo || 0), 0);
   const [modAb, setModAb] = useState(false);
-  const [tab, setTab] = useState("oggi");
+  const [tab, setTab] = useState("plancia");
   const [modOb, setModOb] = useState(null);
   const [versa, setVersa] = useState(null);
   const [numEdit, setNumEdit] = useState(null);
@@ -50,7 +51,7 @@ export function PaginaVita({ ctx }) {
   return (
     <>
       <div style={{ fontSize: 13.5, color: C.grey, marginTop: -12, marginBottom: 16 }}>Solo tu vedi questa pagina.</div>
-      <div style={{ display: "grid", gridTemplateColumns: ctx.mobile ? "1fr" : "1.1fr 1fr", gap: 16 }}>
+      {tab !== "plancia" && <div style={{ display: "grid", gridTemplateColumns: ctx.mobile ? "1fr" : "1.1fr 1fr", gap: 16 }}>
         <div style={{ background: C.dark, color: "#fff", borderRadius: 24, padding: 20 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><div style={{ fontSize: 16, fontWeight: 500 }}>La mia giornata</div><span style={{ fontSize: 12, color: "rgba(255,255,255,.6)" }}>{giorniA(giorno) === 0 ? "oggi" : data(giorno)}</span></div>
           <div style={{ display: "flex", alignItems: "center", gap: 14, marginTop: 16, flexWrap: "wrap" }}>
@@ -74,9 +75,11 @@ export function PaginaVita({ ctx }) {
             <Btn variant="ghost" onClick={() => setModOb({ tipo: "vita", area: "Crescita", unita: "", valore_attuale: 0 })}>+ Obiettivo</Btn>
           </div>
         </div>
-      </div>
+      </div>}
 
-      <Segment items={[["oggi", "Abitudini"], ["tracker", "Tracker"], ["bibbia", "Bibbia in un anno"], ["soldi", "Soldi e buste"], ["fisse", "Spese fisse"], ["obiettivi", "Tutti gli obiettivi"]]} value={tab} onChange={setTab} style={{ display: "inline-flex", margin: "22px 0 4px" }} />
+      <Segment items={[["plancia", "Plancia"], ["oggi", "Abitudini"], ["tracker", "Tracker"], ["bibbia", "Bibbia in un anno"], ["soldi", "Soldi e buste"], ["fisse", "Spese fisse"], ["obiettivi", "Tutti gli obiettivi"]]} value={tab} onChange={setTab} style={{ display: "inline-flex", margin: tab === "plancia" ? "0 0 4px" : "22px 0 4px", maxWidth: "100%", overflowX: "auto" }} />
+
+      {tab === "plancia" && <Plancia ctx={ctx} abitudini={abitudini} />}
 
       {tab === "oggi" && <>
       <PassoScomodo ctx={ctx} />

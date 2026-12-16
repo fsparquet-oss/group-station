@@ -9,7 +9,7 @@ import { PaginaMagazzino } from "./magazzino";
 import BottomNav from "./bottomnav";
 export { salva, elimina } from "./db";
 
-const TABELLE = ["gs_aziende", "gs_kpi", "gs_kpi_valori", "gs_persone", "gs_obiettivi", "gs_scadenze", "gs_attrezzature", "gs_procedure", "gs_documenti", "gs_onboarding", "gs_accessi", "gs_controlli", "gs_controlli_valori", "gs_vita_persone", "gs_vita_abitudini", "gs_vita_valori", "gs_vita_obiettivi", "gs_vita_fisse", "gs_vita_piani", "gs_vita_letture", "gs_vita_passi", "gs_vita_giorni", "gs_bigliettini", "gs_incassi"];
+const TABELLE = ["gs_aziende", "gs_kpi", "gs_kpi_valori", "gs_persone", "gs_obiettivi", "gs_scadenze", "gs_attrezzature", "gs_procedure", "gs_documenti", "gs_onboarding", "gs_accessi", "gs_controlli", "gs_controlli_valori", "gs_vita_persone", "gs_vita_abitudini", "gs_vita_valori", "gs_vita_obiettivi", "gs_vita_fisse", "gs_vita_piani", "gs_vita_letture", "gs_vita_passi", "gs_vita_giorni", "gs_vita_impostazioni", "gs_bigliettini", "gs_incassi"];
 const ORDINE = { gs_aziende: "ordine", gs_kpi: "ordine", gs_persone: "ordine", gs_onboarding: "ordine", gs_controlli: "ordine", gs_vita_abitudini: "ordine", gs_vita_obiettivi: "ordine", gs_vita_fisse: "ordine" };
 
 function useDati(attivo) {
@@ -19,7 +19,7 @@ function useDati(attivo) {
     try { await supabase.rpc("gs_aggiorna_automatici"); } catch {}
     const res = await Promise.all(TABELLE.map((t) => {
       let q = supabase.from(t).select("*");
-      q = ORDINE[t] ? q.order(ORDINE[t]).order("id") : q.order("id");
+      q = ORDINE[t] ? q.order(ORDINE[t]).order("id") : t === "gs_vita_impostazioni" ? q : q.order("id");
       if (t === "gs_vita_valori") q = supabase.from(t).select("*").gte("giorno", new Date(Date.now() - 400 * 86400000).toISOString().slice(0, 10)).order("id");
       if (t === "gs_bigliettini") q = supabase.from(t).select("*").gte("giorno", new Date(Date.now() - 45 * 86400000).toISOString().slice(0, 10)).order("giorno").order("id");
       if (t === "gs_vita_persone") q = supabase.from(t).select("*");
