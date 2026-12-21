@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { salva, elimina } from "./db";
 import { C, Btn, Card, Field, Modal, Label, Segment, Vuoto, LogoAz, euro, oggi, lunedi, data as dataIt } from "./ui";
 
@@ -48,7 +48,7 @@ export function contiAzienda(d, az, da, a, mese) {
   const reale = ent90 > 0 && sv90.length >= 10 ? Math.max(0.01, Math.min(0.99, 1 - var90 / ent90)) : null;
   const stimato = az.margine_pct != null && Number(az.margine_pct) > 0 ? Number(az.margine_pct) / 100 : null;
   const margine = reale ?? stimato;
-  const pareggio = margine ? (fissiPeriodo + extra) / margine : null;
+  const pareggio = margine && fissiPeriodo + extra > 0 ? (fissiPeriodo + extra) / margine : null;
   const risultato = entrate - variabili - extra - fissiPeriodo;
   const aggiornataOggi = spese.some((s) => s.data === oggi());
   return { fissi, personale, fissiMese, fissiPeriodo, variabili, extra, entrate, margine, reale, stimato, pareggio, risultato, aggiornataOggi, haDati: fissiMese > 0 || nel.length > 0 || entrate > 0 };
@@ -61,7 +61,6 @@ export function PaginaCruscotto({ ctx }) {
   const [sett, setSett] = useState(lunedi());
   const [nuova, setNuova] = useState(null); // azienda_id preselezionata
   const [fissiDi, setFissiDi] = useState(null);
-  const [tutte, setTutte] = useState(false);
 
   const isMese = modo === "mese";
   const da = isMese ? mese + "-01" : sett;
@@ -90,7 +89,7 @@ export function PaginaCruscotto({ ctx }) {
 
   const speseLista = (d.spese || []).filter((s) => s.data >= da && s.data <= a && s.tipo !== "nessuna" && attive.some((c) => c.az.id === s.azienda_id)).sort((x, y) => y.data.localeCompare(x.data) || y.id - x.id);
   const sub = "rgba(255,255,255,.62)";
-  const riquadro = { flex: 1, background: "rgba(255,255,255,.08)", borderRadius: 16, padding: "10px 12px", minWidth: 0 };
+  const riquadro = { flex: mobile ? "1 1 calc(50% - 5px)" : 1, background: "rgba(255,255,255,.08)", borderRadius: 16, padding: "10px 12px", minWidth: 0 };
   const bt = { border: "none", background: "none", fontSize: 20, padding: "0 8px", cursor: "pointer", color: C.text };
   const segnaNessuna = async (az) => { await salva("gs_spese", { azienda_id: az.id, data: oggi(), importo: 0, tipo: "nessuna", descrizione: "Nessuna spesa oggi" }); ctx.ricarica(); };
 
@@ -157,61 +156,8 @@ export function PaginaCruscotto({ ctx }) {
         </div>
       </Card>
 
-      {/* Le aziende */}
-      <div style={{ display: "grid", gridTemplateColumns: mobile ? "1fr" : "repeat(auto-fill, minmax(330px, 1fr))", gap: 14 }}>
-        {attive.map((c) => {
-          const cop = c.pareggio ? Math.min(100, (c.entrate / c.pareggio) * 100) : 0;
-          const riga = (l, v, col) => <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "3px 0" }}><span style={{ color: C.slate }}>{l}</span><span style={{ fontWeight: 600, color: col }}>{v}</span></div>;
-          return (
-            <Card key={c.az.id}>
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <LogoAz a={c.az} size={26} />
-                <span style={{ fontSize: 16, fontWeight: 650, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.az.nome}</span>
-                {puoScrivere(c.az.id) && <Btn small variant="soft" onClick={() => setFissiDi(c.az)}>Costi fissi e margine</Btn>}
-              </div>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginTop: 14 }}>
-                <div>
-                  <div style={{ fontSize: 11.5, color: C.grey }}>pareggio {isMese ? "mese" : "settimana"}</div>
-                  <div style={{ fontSize: 28, fontWeight: 300, letterSpacing: -0.8 }}>{c.pareggio != null ? euro(c.pareggio) : "—"}</div>
-                  <div style={{ fontSize: 11.5, color: C.grey }}>{c.pareggio != null ? (isMese ? `${euro(c.pareggio / SETT_MESE)} a settimana` : `${euro(c.pareggio * SETT_MESE)} al mese`) : c.fissiMese ? "metti il margine" : "metti i costi fissi"}</div>
-                </div>
-                <div style={{ textAlign: "right" }}>
-                  <div style={{ fontSize: 11.5, color: C.grey }}>risultato</div>
-                  <div style={{ fontSize: 20, fontWeight: 500, color: c.risultato < 0 ? C.red : C.green }}>{euro(c.risultato)}</div>
-                </div>
-              </div>
-              <div style={{ height: 5, borderRadius: 3, background: "rgba(0,0,0,.08)", margin: "12px 0 10px", overflow: "hidden" }}><div style={{ width: cop + "%", height: "100%", background: cop >= 100 ? C.green : C.text }} /></div>
-              {riga("Entrate", euro(c.entrate))}
-              {riga("Spese variabili", euro(c.variabili))}
-              {c.extra > 0 && riga("Spese extra", euro(c.extra))}
-              {riga(`Costi fissi${c.personale ? " (con personale)" : ""}`, euro(c.fissiPeriodo))}
-              {riga("Margine", c.margine == null ? "—" : `${pctTxt(c.margine)} ${c.reale != null ? "reale" : "stimato"}`, c.margine == null ? C.red : undefined)}
-            </Card>
-          );
-        })}
-      </div>
-
-      {/* Spese del periodo */}
-      <Card>
-        <Label>Spese · {titolo}</Label>
-        {speseLista.length === 0 ? <Vuoto>Nessuna spesa segnata in questo periodo.</Vuoto> : (
-          <div style={{ marginTop: 8 }}>
-            {(tutte ? speseLista : speseLista.slice(0, 15)).map((s) => {
-              const az = d.aziende.find((x) => x.id === s.azienda_id);
-              return (
-                <div key={s.id} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13.5, padding: "7px 0", borderBottom: `1px solid ${C.line}` }}>
-                  <span style={{ width: 40, color: C.grey }}>{breve(s.data)}</span>
-                  <LogoAz a={az} size={20} />
-                  <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.categoria || "Spesa"}{s.descrizione ? <span style={{ color: C.grey }}> · {s.descrizione}</span> : ""}{s.tipo === "extra" ? <span style={{ color: C.amber }}> · extra</span> : ""}</span>
-                  <span style={{ fontWeight: 600 }}>{euro(s.importo)}</span>
-                  {puoScrivere(s.azienda_id) && <button onClick={async () => { if (!confirm("Eliminare questa spesa?")) return; await elimina("gs_spese", s.id); ctx.ricarica(); }} style={{ border: "none", background: "none", color: C.grey }}>✕</button>}
-                </div>
-              );
-            })}
-            {speseLista.length > 15 && <Btn variant="link" small onClick={() => setTutte(!tutte)} style={{ marginTop: 10 }}>{tutte ? "Mostra meno" : `Mostra tutte (${speseLista.length})`}</Btn>}
-          </div>
-        )}
-      </Card>
+      <TabellaConti ctx={ctx} conti={attive} isMese={isMese} da={da} a={a} titolo={titolo} onFissi={setFissiDi} />
+      <TabellaSpese ctx={ctx} spese={speseLista} aziende={aziende.filter((x) => puoScrivere(x.id) && x.stato !== "in pausa")} titolo={titolo} />
 
       <div style={{ fontSize: 12, color: C.grey, lineHeight: 1.5, padding: "0 6px" }}>
         Come si calcola: punto di pareggio = (costi fissi + spese extra) ÷ margine. Il margine è quanto resta di ogni euro incassato dopo le spese variabili (materiale, subappalto, carburante…): si calcola da solo sugli ultimi 90 giorni quando ci sono entrate e almeno 10 spese variabili, altrimenti si usa quello stimato. Le entrate sono gli incassi (quelli di Squadra arrivano da soli). Il personale viene dall'organigramma: non segnare gli stipendi come spese del giorno.
@@ -305,5 +251,219 @@ function CostiFissi({ ctx, az, onClose }) {
         </div>
       </div>
     </Modal>
+  );
+}
+
+// ——— Tabelle stile Excel (21 dic. 2026: Fabio le vuole "più come Excel, ma meglio") ———
+const tab = { width: "100%", borderCollapse: "separate", borderSpacing: 0, fontSize: 13, fontVariantNumeric: "tabular-nums" };
+const cella = { padding: "7px 12px", borderBottom: `1px solid ${C.line}`, borderRight: `1px solid ${C.line}`, whiteSpace: "nowrap", textAlign: "right" };
+const cellaLab = { ...cella, textAlign: "left", position: "sticky", left: 0, background: "rgba(250,247,243,.97)", zIndex: 1, fontWeight: 500, minWidth: 190 };
+const intest = { ...cella, background: C.text, color: "#fff", fontWeight: 600, fontSize: 12.5, borderBottom: "none", borderRight: "1px solid rgba(255,255,255,.12)" };
+const inputXls = { width: "100%", border: "none", background: "transparent", font: "inherit", color: C.text, outline: "none", padding: 0, fontVariantNumeric: "tabular-nums" };
+
+function scaricaCsv(nome, righe) {
+  const testo = "\uFEFF" + righe.map((r) => r.map((v) => (typeof v === "number" ? String(Math.round(v * 100) / 100).replace(".", ",") : `"${String(v ?? "").replace(/"/g, '""')}"`)).join(";")).join("\r\n");
+  const url = URL.createObjectURL(new Blob([testo], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a"); a.href = url; a.download = nome + ".csv"; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function MargineCella({ ctx, c }) {
+  const [v, setV] = useState(c.az.margine_pct ?? "");
+  if (c.reale != null) return <span title="Calcolato sugli ultimi 90 giorni">{pctTxt(c.reale)} <span style={{ color: C.grey, fontSize: 11 }}>reale</span></span>;
+  if (!ctx.puoScrivere(c.az.id)) return c.stimato != null ? `${pctTxt(c.stimato)} stimato` : "—";
+  const salvaM = async () => {
+    const n = v === "" ? null : numero(v);
+    if (n === (c.az.margine_pct == null ? null : Number(c.az.margine_pct))) return;
+    if (n != null && (!(n > 0) || n >= 100)) { alert("Il margine va da 1 a 99 (%)"); return setV(c.az.margine_pct ?? ""); }
+    await salva("gs_aziende", { id: c.az.id, margine_pct: n }); ctx.ricarica();
+  };
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 3, background: v === "" ? "rgba(140,11,15,.08)" : "rgba(254,127,45,.12)", borderRadius: 6, padding: "1px 6px" }} title="Margine stimato: scrivilo e premi Invio">
+      <input value={v} onChange={(e) => setV(e.target.value)} onBlur={salvaM} onKeyDown={(e) => e.key === "Enter" && e.target.blur()} placeholder="es. 40" inputMode="decimal" style={{ ...inputXls, width: 42, textAlign: "right" }} />%
+      <span style={{ color: C.grey, fontSize: 11 }}>stimato</span>
+    </span>
+  );
+}
+
+function TabellaConti({ ctx, conti, isMese, da, a, titolo, onFissi }) {
+  const { d } = ctx;
+  const fatt = isMese ? 1 : 1 / SETT_MESE;
+  // spese variabili per categoria e costi fissi per categoria, azienda per azienda
+  const nel = (d.spese || []).filter((s) => s.data >= da && s.data <= a);
+  const catVar = [...new Set(nel.filter((s) => s.tipo === "variabile").map((s) => s.categoria || "Altro"))].sort((x, y) => CAT_VAR.indexOf(x) - CAT_VAR.indexOf(y));
+  const catFissi = [...new Set((d.costi_fissi || []).filter((x) => x.attivo && conti.some((c) => c.az.id === x.azienda_id)).map((x) => x.categoria || "Altro"))].sort((x, y) => CAT_FISSI.indexOf(x) - CAT_FISSI.indexOf(y));
+  const varCat = (c, cat) => nel.filter((s) => s.azienda_id === c.az.id && s.tipo === "variabile" && (s.categoria || "Altro") === cat).reduce((t, s) => t + Number(s.importo), 0);
+  const fisCat = (c, cat) => c.fissi.filter((x) => (x.categoria || "Altro") === cat).reduce((t, x) => t + Number(x.importo_mensile || 0), 0) * fatt;
+  const somma = (f) => conti.reduce((t, c) => t + (f(c) || 0), 0);
+  const parG = somma((c) => c.pareggio), entG = somma((c) => c.entrate);
+
+  const R = []; // { sez } | { label, f, tot, stile, clic, tipo }
+  R.push({ sez: "Entrate" }, { label: "Incassi", f: (c) => c.entrate, forte: true });
+  R.push({ sez: "Spese variabili" }, ...catVar.map((cat) => ({ label: cat, f: (c) => varCat(c, cat), rientro: true })), { label: "Totale variabili", f: (c) => c.variabili, forte: true });
+  R.push({ label: "Spese extra (una tantum)", f: (c) => c.extra });
+  R.push({ sez: `Costi fissi${isMese ? "" : " (quota della settimana)"}` }, ...catFissi.map((cat) => ({ label: cat, f: (c) => fisCat(c, cat), rientro: true, clic: true })), { label: "Personale (organigramma)", f: (c) => c.personale * fatt, rientro: true }, { label: "Totale costi fissi", f: (c) => c.fissiPeriodo, forte: true, clic: true });
+  R.push({ sez: "Pareggio" }, { label: "Margine", tipo: "margine" });
+  R.push({ label: `Pareggio ${isMese ? "mese" : "settimana"}`, f: (c) => c.pareggio, tot: parG, forte: true, evid: true });
+  R.push({ label: `Pareggio ${isMese ? "settimana" : "mese"}`, f: (c) => (c.pareggio == null ? null : isMese ? c.pareggio / SETT_MESE : c.pareggio * SETT_MESE), tot: isMese ? parG / SETT_MESE : parG * SETT_MESE });
+  R.push({ label: "Copertura del pareggio", tipo: "pct", f: (c) => (c.pareggio ? c.entrate / c.pareggio : null), tot: parG ? entG / parG : null });
+  R.push({ label: "Risultato", f: (c) => c.risultato, forte: true, segno: true });
+
+  const valCella = (r, c) => {
+    if (r.tipo === "margine") return <MargineCella key={c.az.id + "-" + (c.az.margine_pct ?? "")} ctx={ctx} c={c} />;
+    const v = r.f(c);
+    if (r.tipo === "pct") return v == null ? "—" : <span style={{ color: v >= 1 ? C.green : C.text }}>{Math.round(v * 100)}%</span>;
+    if (v == null) return <span style={{ color: C.grey }}>—</span>;
+    if (!v && !r.forte) return <span style={{ color: C.line }}>–</span>;
+    return <span style={{ color: r.segno ? (v < 0 ? C.red : C.green) : undefined }}>{euro(v)}</span>;
+  };
+  const valTot = (r) => {
+    if (r.tipo === "margine") return parG ? <span title="Margine medio del gruppo">{pctTxt(somma((c) => (c.pareggio != null ? c.fissiPeriodo + c.extra : 0)) / parG)}</span> : "—";
+    const v = r.tot !== undefined ? r.tot : somma(r.f);
+    if (r.tipo === "pct") return v == null ? "—" : `${Math.round(v * 100)}%`;
+    if (!v && !r.forte) return <span style={{ color: C.line }}>–</span>;
+    return <span style={{ color: r.segno ? (v < 0 ? C.red : C.green) : undefined }}>{euro(v)}</span>;
+  };
+  const esporta = () => {
+    const testa = ["Voce", ...conti.map((c) => c.az.nome), "Gruppo"];
+    const righe = [[`Spese e pareggio · ${titolo}`], testa];
+    R.forEach((r) => {
+      if (r.sez) return righe.push([r.sez.toUpperCase()]);
+      if (r.tipo === "margine") return righe.push([r.label, ...conti.map((c) => (c.margine == null ? "" : Math.round(c.margine * 100) + "%"))]);
+      const tot = r.tot !== undefined ? r.tot : somma(r.f);
+      righe.push([r.label, ...conti.map((c) => { const v = r.f(c); return v == null ? "" : r.tipo === "pct" ? Math.round(v * 100) + "%" : v; }), tot == null ? "" : r.tipo === "pct" ? Math.round(tot * 100) + "%" : tot]);
+    });
+    scaricaCsv(`Pareggio ${titolo}`, righe);
+  };
+
+  return (
+    <Card style={{ padding: 0, overflow: "hidden" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "16px 18px 12px" }}>
+        <Label>Conto per azienda · {titolo}</Label>
+        <div style={{ flex: 1 }} />
+        <Btn small variant="soft" onClick={esporta}>Scarica per Excel</Btn>
+      </div>
+      <div style={{ overflowX: "auto" }}>
+        <table style={tab}>
+          <thead>
+            <tr>
+              <th style={{ ...intest, textAlign: "left", position: "sticky", left: 0, zIndex: 2 }}>Voce</th>
+              {conti.map((c) => (
+                <th key={c.az.id} style={intest}>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}><LogoAz a={c.az} size={18} />{c.az.nome}
+                    {c.aggiornataOggi ? <span title="Spese di oggi segnate" style={{ width: 7, height: 7, borderRadius: "50%", background: "#7fd3a0" }} /> : <span title="Spese di oggi non ancora segnate" style={{ width: 7, height: 7, borderRadius: "50%", background: "#e0676b" }} />}
+                  </span>
+                </th>
+              ))}
+              <th style={{ ...intest, background: C.red, borderRight: "none" }}>Gruppo</th>
+            </tr>
+          </thead>
+          <tbody>
+            {R.map((r, i) => r.sez ? (
+              <tr key={i}><td colSpan={conti.length + 2} style={{ ...cella, textAlign: "left", position: "static", background: "rgba(0,0,0,.045)", fontSize: 10.5, fontWeight: 700, letterSpacing: 1.2, textTransform: "uppercase", color: C.slate, padding: "6px 12px" }}>{r.sez}</td></tr>
+            ) : (
+              <tr key={i} style={{ background: r.evid ? "rgba(254,127,45,.07)" : undefined }}>
+                <td style={{ ...cellaLab, ...(ctx.mobile ? { minWidth: 120, maxWidth: 140, whiteSpace: "normal", lineHeight: 1.25 } : {}), paddingLeft: r.rientro ? (ctx.mobile ? 18 : 26) : 12, fontWeight: r.forte ? 700 : r.rientro ? 400 : 500, color: r.rientro ? C.slate : C.text, background: r.evid ? "rgba(253,240,230,.98)" : cellaLab.background }}>{r.label}</td>
+                {conti.map((c) => (
+                  <td key={c.az.id} onClick={r.clic && ctx.puoScrivere(c.az.id) ? () => onFissi(c.az) : undefined} title={r.clic ? "Apri i costi fissi" : undefined} style={{ ...cella, fontWeight: r.forte ? 700 : 400, cursor: r.clic && ctx.puoScrivere(c.az.id) ? "pointer" : "default" }}>{valCella(r, c)}</td>
+                ))}
+                <td style={{ ...cella, borderRight: "none", background: "rgba(140,11,15,.05)", fontWeight: r.forte ? 700 : 500 }}>{valTot(r)}</td>
+              </tr>
+            ))}
+            <tr>
+              <td style={{ ...cellaLab, borderBottom: "none", color: C.grey, fontWeight: 400, fontSize: 12 }}>Costi fissi</td>
+              {conti.map((c) => <td key={c.az.id} style={{ ...cella, borderBottom: "none" }}>{ctx.puoScrivere(c.az.id) && <button onClick={() => onFissi(c.az)} style={{ border: "none", background: "none", color: C.red, fontSize: 12, fontWeight: 600, padding: 0 }}>+ modifica</button>}</td>)}
+              <td style={{ ...cella, borderBottom: "none", borderRight: "none", background: "rgba(140,11,15,.05)" }} />
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
+}
+
+function TabellaSpese({ ctx, spese, aziende, titolo }) {
+  const { d } = ctx;
+  const [filtro, setFiltro] = useState("");
+  const [f, setF] = useState({ data: oggi(), azienda_id: String(aziende[0]?.id || ""), tipo: "variabile", categoria: CAT_VAR[0], descrizione: "", importo: "" });
+  const [tutte, setTutte] = useState(false);
+  const refImporto = useRef(null);
+  const set = (k) => (e) => { const v = e.target.value; setF((x) => ({ ...x, [k]: v, ...(k === "tipo" ? { categoria: (v === "extra" ? CAT_EXTRA : CAT_VAR)[0] } : {}) })); };
+  const aggiungi = async () => {
+    const n = numero(f.importo);
+    if (!(n > 0)) { refImporto.current?.focus(); return; }
+    if (!f.azienda_id) return alert("Scegli l'azienda");
+    await salva("gs_spese", { azienda_id: Number(f.azienda_id), data: f.data, importo: n, tipo: f.tipo, categoria: f.categoria, descrizione: f.descrizione || null });
+    setF((x) => ({ ...x, importo: "", descrizione: "" }));
+    await ctx.ricarica();
+    refImporto.current?.focus();
+  };
+  const cambia = async (s, campo, valore) => {
+    let v = valore;
+    if (campo === "importo") { v = numero(valore); if (!(v > 0) || v === Number(s.importo)) return; }
+    else if ((v || null) === (s[campo] || null)) return;
+    await salva("gs_spese", { id: s.id, [campo]: campo === "importo" ? v : v || null }); ctx.ricarica();
+  };
+  const lista = spese.filter((s) => !filtro || String(s.azienda_id) === filtro);
+  const vis = tutte ? lista : lista.slice(0, 30);
+  const totale = lista.reduce((t, s) => t + Number(s.importo), 0);
+  const invio = (e) => e.key === "Enter" && aggiungi();
+  const selXls = { ...inputXls, cursor: "pointer" };
+  const nuova = { ...cella, textAlign: "left", background: "rgba(254,127,45,.09)", padding: "6px 10px" };
+  const esporta = () => scaricaCsv(`Spese ${titolo}`, [["Data", "Azienda", "Tipo", "Categoria", "Nota", "Importo"], ...lista.map((s) => [dataIt(s.data), d.aziende.find((x) => x.id === s.azienda_id)?.nome || "", s.tipo === "extra" ? "Extra" : "Variabile", s.categoria || "", s.descrizione || "", Number(s.importo)])]);
+
+  return (
+    <Card style={{ padding: 0, overflow: "hidden" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "16px 18px 12px", flexWrap: "wrap" }}>
+        <Label>Spese · {titolo}</Label>
+        <div style={{ flex: 1 }} />
+        <select value={filtro} onChange={(e) => setFiltro(e.target.value)} style={{ border: "none", borderRadius: 999, background: C.soft, padding: "6px 12px", fontSize: 12.5 }}>
+          <option value="">Tutte le aziende</option>
+          {[...new Map(spese.map((s) => [s.azienda_id, d.aziende.find((x) => x.id === s.azienda_id)])).values()].filter(Boolean).map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
+        </select>
+        <Btn small variant="soft" onClick={esporta}>Scarica per Excel</Btn>
+      </div>
+      <div style={{ overflowX: "auto" }}>
+        <table style={tab}>
+          <thead>
+            <tr>{["Data", "Azienda", "Tipo", "Categoria", "Nota", "Importo", ""].map((h, i) => <th key={i} style={{ ...intest, textAlign: i === 5 ? "right" : "left", borderRight: i === 6 ? "none" : intest.borderRight }}>{h}</th>)}</tr>
+          </thead>
+          <tbody>
+            {aziende.length > 0 && (
+              <tr>
+                <td style={nuova}><input type="date" value={f.data} onChange={set("data")} style={{ ...inputXls, width: 120 }} /></td>
+                <td style={nuova}><select value={f.azienda_id} onChange={set("azienda_id")} style={selXls}>{aziende.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}</select></td>
+                <td style={nuova}><select value={f.tipo} onChange={set("tipo")} style={selXls}><option value="variabile">Variabile</option><option value="extra">Extra</option></select></td>
+                <td style={nuova}><select value={f.categoria} onChange={set("categoria")} style={selXls}>{(f.tipo === "extra" ? CAT_EXTRA : CAT_VAR).map((c) => <option key={c}>{c}</option>)}</select></td>
+                <td style={nuova}><input value={f.descrizione} onChange={set("descrizione")} onKeyDown={invio} placeholder="nota…" style={{ ...inputXls, minWidth: 140 }} /></td>
+                <td style={{ ...nuova, textAlign: "right" }}><input ref={refImporto} value={f.importo} onChange={set("importo")} onKeyDown={invio} placeholder="€ 0" inputMode="decimal" style={{ ...inputXls, width: 90, textAlign: "right", fontWeight: 600 }} /></td>
+                <td style={{ ...nuova, borderRight: "none" }}><button onClick={aggiungi} title="Aggiungi (Invio)" style={{ border: "none", borderRadius: 999, background: C.text, color: "#fff", fontSize: 12, fontWeight: 600, padding: "4px 10px" }}>↵</button></td>
+              </tr>
+            )}
+            {vis.length === 0 && <tr><td colSpan={7} style={{ ...cella, textAlign: "center", color: C.grey, borderRight: "none", padding: 18 }}>Nessuna spesa in questo periodo. Scrivi l'importo nella riga arancione e premi Invio.</td></tr>}
+            {vis.map((s) => {
+              const az = d.aziende.find((x) => x.id === s.azienda_id), puo = ctx.puoScrivere(s.azienda_id);
+              return (
+                <tr key={s.id}>
+                  <td style={{ ...cella, textAlign: "left", color: C.slate }}>{breve(s.data)}</td>
+                  <td style={{ ...cella, textAlign: "left" }}><span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><LogoAz a={az} size={16} />{az?.nome}</span></td>
+                  <td style={{ ...cella, textAlign: "left", color: s.tipo === "extra" ? C.amber : C.slate }}>{s.tipo === "extra" ? "Extra" : "Variabile"}</td>
+                  <td style={{ ...cella, textAlign: "left" }}>{s.categoria || "—"}</td>
+                  <td style={{ ...cella, textAlign: "left", minWidth: 140 }}>{puo ? <input key={s.id + (s.descrizione || "")} defaultValue={s.descrizione || ""} onBlur={(e) => cambia(s, "descrizione", e.target.value)} onKeyDown={(e) => e.key === "Enter" && e.target.blur()} style={{ ...inputXls, color: C.slate }} /> : s.descrizione}</td>
+                  <td style={{ ...cella, fontWeight: 600 }}>{puo ? <input key={s.id + "-" + s.importo} defaultValue={Math.round(Number(s.importo) * 100) / 100} onBlur={(e) => cambia(s, "importo", e.target.value)} onKeyDown={(e) => e.key === "Enter" && e.target.blur()} inputMode="decimal" style={{ ...inputXls, width: 90, textAlign: "right", fontWeight: 600 }} /> : euro(s.importo)}</td>
+                  <td style={{ ...cella, borderRight: "none", textAlign: "center" }}>{puo && <button onClick={async () => { if (!confirm("Eliminare questa spesa?")) return; await elimina("gs_spese", s.id); ctx.ricarica(); }} style={{ border: "none", background: "none", color: C.grey }}>✕</button>}</td>
+                </tr>
+              );
+            })}
+            {lista.length > 0 && (
+              <tr>
+                <td colSpan={5} style={{ ...cella, textAlign: "left", fontWeight: 700, borderBottom: "none" }}>Totale · {lista.length} {lista.length === 1 ? "spesa" : "spese"}{lista.length > 30 && <button onClick={() => setTutte(!tutte)} style={{ border: "none", background: "none", color: C.red, fontSize: 12, fontWeight: 600, marginLeft: 10 }}>{tutte ? "mostra meno" : "mostra tutte"}</button>}</td>
+                <td style={{ ...cella, fontWeight: 700, borderBottom: "none" }}>{euro(totale)}</td>
+                <td style={{ ...cella, borderRight: "none", borderBottom: "none" }} />
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </Card>
   );
 }
