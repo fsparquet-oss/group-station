@@ -62,6 +62,7 @@ export function PaginaCruscotto({ ctx }) {
   const [nuova, setNuova] = useState(null); // azienda_id preselezionata
   const [fissiDi, setFissiDi] = useState(null);
   const [fissa, setFissa] = useState(null); // spesa fissa aperta (nuova o da modificare)
+  const [apri, setApri] = useState(null); // spesa variabile/extra da modificare
   const [sez, setSez] = useState("pareggio");
 
   const isMese = modo === "mese";
@@ -165,7 +166,8 @@ export function PaginaCruscotto({ ctx }) {
       </Card>}
 
       {sez === "pareggio" && <TabellaConti ctx={ctx} conti={attive} isMese={isMese} da={da} a={a} titolo={titolo} onFissi={setFissiDi} />}
-      {sez === "spese" && <TabellaSpese ctx={ctx} spese={speseLista} aziende={scrivibili} titolo={titolo} />}
+      {sez === "spese" && <TabellaSpese ctx={ctx} spese={speseLista} aziende={scrivibili} titolo={titolo} onApri={setApri} />}
+      {apri && <NuovaSpesa ctx={ctx} x={apri} aziende={aziende.filter((x) => puoScrivere(x.id) && (x.stato !== "in pausa" || x.id === apri.azienda_id))} onClose={() => setApri(null)} />}
 
       {sez === "pareggio" && <div style={{ fontSize: 12, color: C.grey, lineHeight: 1.5, padding: "0 6px" }}>
         Come si calcola: punto di pareggio = (costi fissi + spese extra) ÷ margine. Il margine è quanto resta di ogni euro incassato dopo le spese variabili (materiale, subappalto, carburante…): si calcola da solo sugli ultimi 90 giorni quando ci sono entrate e almeno 10 spese variabili, altrimenti si usa quello stimato. Le entrate sono gli incassi (quelli di Squadra arrivano da soli). Il personale viene dall'organigramma: gli stipendi mettili nelle spese fisse per averli tra le scadenze, non tra le spese del giorno.
@@ -180,24 +182,27 @@ export function PaginaCruscotto({ ctx }) {
 
 const catSpese = (d, tipo, valore) => opzioniCategoria(tipo === "extra" ? CAT_EXTRA : CAT_VAR, (d.spese || []).filter((s) => s.tipo === tipo).map((s) => s.categoria), valore);
 
-function NuovaSpesa({ ctx, aziende, iniziale, onClose, onFissa }) {
-  const [f, setF] = useState({ azienda_id: String(aziende.some((a) => a.id === iniziale) ? iniziale : aziende[0]?.id || ""), data: oggi(), importo: "", tipo: "variabile", categoria: CAT_VAR[0], descrizione: "", da_pagare_il: "" });
+function NuovaSpesa({ ctx, aziende, iniziale, x: spesa, onClose, onFissa }) {
+  const [f, setF] = useState({ azienda_id: String(aziende.some((a) => a.id === iniziale) ? iniziale : aziende[0]?.id || ""), data: oggi(), importo: "", tipo: "variabile", categoria: CAT_VAR[0], descrizione: "", da_pagare_il: "", ...(spesa ? { azienda_id: String(spesa.azienda_id), data: spesa.data, importo: Math.round(Number(spesa.importo) * 100) / 100, tipo: spesa.tipo, categoria: spesa.categoria || "Altro", descrizione: spesa.descrizione || "", da_pagare_il: spesa.da_pagare_il || "" } : {}) });
+  const giaPagata = !!spesa && (ctx.d.scadenze || []).some((s) => s.spesa_id === spesa.id && s.fatto);
+  const via = async () => { if (!confirm("Eliminare questa spesa? Sparisce anche la sua scadenza non pagata.")) return; await elimina("gs_spese", spesa.id); await ctx.ricarica(); onClose(); };
   const [salvate, setSalvate] = useState(0);
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v, ...(k === "tipo" ? { categoria: (v === "extra" ? CAT_EXTRA : CAT_VAR)[0] } : {}) }));
   const ok = async (ancora) => {
     const n = numero(f.importo);
-    if (!n || n < 0) return alert("Scrivi l'importo");
+    if (!(n > 0)) return alert("Scrivi l'importo");
+    if (!f.data) return alert("Scegli la data");
     if (!f.azienda_id) return alert("Scegli l'azienda");
-    await salva("gs_spese", { azienda_id: Number(f.azienda_id), data: f.data, importo: n, tipo: f.tipo, categoria: f.categoria, descrizione: f.descrizione || null, da_pagare_il: f.da_pagare_il || null });
+    await salva("gs_spese", { id: spesa?.id, azienda_id: Number(f.azienda_id), data: f.data, importo: n, tipo: f.tipo, categoria: f.categoria, descrizione: f.descrizione || null, da_pagare_il: f.da_pagare_il || null });
     await ctx.ricarica();
     if (ancora) { setSalvate((x) => x + 1); setF((x) => ({ ...x, importo: "", descrizione: "", da_pagare_il: "" })); } else onClose();
   };
   return (
-    <Modal title="Nuova spesa" onClose={onClose}>
+    <Modal title={spesa ? "Modifica spesa" : "Nuova spesa"} onClose={onClose}>
       <div style={{ fontSize: 13, color: C.grey, marginBottom: 12, lineHeight: 1.45 }}>Fissa se torna sempre (stipendi, affitto, rate), variabile se dipende dai lavori, extra se capita una volta sola.</div>
       <div style={{ display: "grid", gap: 12 }}>
         <Field label="Azienda" value={f.azienda_id} onChange={set("azienda_id")} options={aziende.map((a) => ({ value: String(a.id), label: a.nome }))} />
-        <Segment items={[["fissa", "Fissa"], ["variabile", "Variabile"], ["extra", "Extra"]]} value={f.tipo} onChange={(v) => (v === "fissa" ? onFissa({ azienda_id: Number(f.azienda_id), nome: f.descrizione, importo: f.importo || undefined }) : set("tipo")(v))} />
+        <Segment items={[...(spesa ? [] : [["fissa", "Fissa"]]), ["variabile", "Variabile"], ["extra", "Extra"]]} value={f.tipo} onChange={(v) => (v === "fissa" ? onFissa({ azienda_id: Number(f.azienda_id), nome: f.descrizione, importo: f.importo || undefined }) : set("tipo")(v))} />
         <Field label="Nome" value={f.descrizione} onChange={set("descrizione")} placeholder="Es. Colla cantiere Rossi" />
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
           <Field label="Importo (€)" type="number" value={f.importo} onChange={set("importo")} />
@@ -205,11 +210,11 @@ function NuovaSpesa({ ctx, aziende, iniziale, onClose, onFissa }) {
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
           <Field label="Categoria" value={f.categoria} onChange={(v) => set("categoria")(chiediCategoria(v, f.categoria))} options={[...catSpese(ctx.d, f.tipo, f.categoria).map((c) => ({ value: c, label: c })), { value: NUOVA_CAT, label: "+ Nuova categoria…" }]} />
-          <Field label="Da pagare entro" type="date" value={f.da_pagare_il} onChange={set("da_pagare_il")} />
+          {giaPagata ? <div style={{ alignSelf: "end", padding: "12px 4px", fontSize: 14, color: C.green }}>✓ già pagata</div> : <Field label="Da pagare entro" type="date" value={f.da_pagare_il} onChange={set("da_pagare_il")} />}
         </div>
         <div style={{ fontSize: 12.5, color: C.grey, marginTop: -4 }}>Se metti "da pagare entro" va da sola tra le scadenze. Se l'hai già pagata lascia vuoto.</div>
         {salvate > 0 && <div style={{ fontSize: 12.5, color: C.green }}>{salvate} {salvate === 1 ? "spesa salvata" : "spese salvate"}</div>}
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}><Btn variant="soft" onClick={onClose}>Chiudi</Btn><Btn variant="ghost" onClick={() => ok(true)}>Salva e aggiungi altra</Btn><Btn onClick={() => ok(false)}>Salva</Btn></div>
+        <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 8, flexWrap: "wrap" }}>{spesa && <><Btn variant="link" onClick={via}>Elimina</Btn><div style={{ flex: 1 }} /></>}<Btn variant="soft" onClick={onClose}>{spesa ? "Annulla" : "Chiudi"}</Btn>{!spesa && <Btn variant="ghost" onClick={() => ok(true)}>Salva e aggiungi altra</Btn>}<Btn onClick={() => ok(false)}>Salva</Btn></div>
       </div>
     </Modal>
   );
@@ -382,7 +387,7 @@ function TabellaConti({ ctx, conti, isMese, da, a, titolo, onFissi }) {
   );
 }
 
-function TabellaSpese({ ctx, spese, aziende, titolo }) {
+function TabellaSpese({ ctx, spese, aziende, titolo, onApri }) {
   const { d } = ctx;
   const [filtro, setFiltro] = useState("");
   const [f, setF] = useState({ data: oggi(), azienda_id: String(aziende[0]?.id || ""), tipo: "variabile", categoria: CAT_VAR[0], descrizione: "", importo: "", da_pagare_il: "" });
@@ -424,7 +429,28 @@ function TabellaSpese({ ctx, spese, aziende, titolo }) {
         </select>
         <Btn small variant="soft" onClick={esporta}>Scarica per Excel</Btn>
       </div>
-      <div style={{ overflowX: "auto" }}>
+      {ctx.mobile ? (
+        <div style={{ padding: "0 18px 16px" }}>
+          {vis.length === 0 && <Vuoto>Nessuna spesa in questo periodo. Aggiungila con "+ Spesa".</Vuoto>}
+          {vis.map((s) => {
+            const az = d.aziende.find((x) => x.id === s.azienda_id), puo = ctx.puoScrivere(s.azienda_id);
+            return (
+              <button key={s.id} disabled={!puo} onClick={() => onApri(s)} style={{ display: "flex", width: "100%", alignItems: "center", gap: 12, padding: "12px 0", border: "none", borderBottom: `1px solid ${C.line}`, background: "none", textAlign: "left", color: C.text }}>
+                <LogoAz a={az} size={24} />
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: "block", fontSize: 15, fontWeight: 550, lineHeight: 1.3 }}>{s.descrizione || s.categoria || "Spesa"}</span>
+                  <span style={{ display: "block", fontSize: 12.5, color: C.grey, marginTop: 2 }}>{breve(s.data)} · {s.categoria || "Altro"}{s.tipo === "extra" ? " · extra" : ""}{pagata(s) ? " · pagata" : s.da_pagare_il ? ` · da pagare entro ${breve(s.da_pagare_il)}` : ""}</span>
+                </span>
+                <span style={{ fontSize: 15, fontWeight: 650, whiteSpace: "nowrap" }}>{euroC(s.importo)}</span>
+                {puo && <span style={{ color: C.grey, fontSize: 18 }}>›</span>}
+              </button>
+            );
+          })}
+          {lista.length > 0 && <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14, fontWeight: 700, paddingTop: 12 }}><span>Totale · {lista.length} {lista.length === 1 ? "spesa" : "spese"}</span><span>{euroC(totale)}</span></div>}
+          {lista.length > 30 && <Btn small variant="soft" style={{ marginTop: 10 }} onClick={() => setTutte(!tutte)}>{tutte ? "Mostra meno" : "Mostra tutte"}</Btn>}
+          {lista.length > 0 && <div style={{ fontSize: 12, color: C.grey, marginTop: 10 }}>Tocca una spesa per modificarla o eliminarla.</div>}
+        </div>
+      ) : <div style={{ overflowX: "auto" }}>
         <table style={tab}>
           <thead>
             <tr>{["Data", "Azienda", "Tipo", "Categoria", "Nome", "Da pagare entro", "Importo", ""].map((h, i) => <th key={i} style={{ ...intest, textAlign: i === 6 ? "right" : "left", borderRight: i === 7 ? "none" : intest.borderRight }}>{h}</th>)}</tr>
@@ -454,7 +480,7 @@ function TabellaSpese({ ctx, spese, aziende, titolo }) {
                   <td style={{ ...cella, textAlign: "left", minWidth: 140 }}>{puo ? <input key={s.id + (s.descrizione || "")} defaultValue={s.descrizione || ""} onBlur={(e) => cambia(s, "descrizione", e.target.value)} onKeyDown={(e) => e.key === "Enter" && e.target.blur()} style={{ ...inputXls, color: C.slate }} /> : s.descrizione}</td>
                   <td style={{ ...cella, textAlign: "left" }}>{pagata(s) ? <span style={{ color: C.green }}>✓ pagata</span> : puo ? <input type="date" key={s.id + (s.da_pagare_il || "")} defaultValue={s.da_pagare_il || ""} onBlur={(e) => cambia(s, "da_pagare_il", e.target.value)} style={{ ...inputXls, width: 120, color: s.da_pagare_il ? C.text : C.grey }} /> : s.da_pagare_il ? breve(s.da_pagare_il) : "—"}</td>
                   <td style={{ ...cella, fontWeight: 600 }}>{puo ? <input key={s.id + "-" + s.importo} defaultValue={String(Math.round(Number(s.importo) * 100) / 100).replace(".", ",")} onBlur={(e) => cambia(s, "importo", e.target.value)} onKeyDown={(e) => e.key === "Enter" && e.target.blur()} inputMode="decimal" style={{ ...inputXls, width: 90, textAlign: "right", fontWeight: 600 }} /> : euroC(s.importo)}</td>
-                  <td style={{ ...cella, borderRight: "none", textAlign: "center" }}>{puo && <button onClick={async () => { if (!confirm("Eliminare questa spesa?")) return; await elimina("gs_spese", s.id); ctx.ricarica(); }} style={{ border: "none", background: "none", color: C.grey }}>✕</button>}</td>
+                  <td style={{ ...cella, borderRight: "none", textAlign: "center", padding: "7px 6px" }}>{puo && <button title="Modifica" aria-label="Modifica" onClick={() => onApri(s)} style={{ border: "none", borderRadius: 999, background: "rgba(0,0,0,.06)", fontSize: 13, padding: "3px 7px" }}>✎</button>}{puo && <button title="Elimina" onClick={async () => { if (!confirm("Eliminare questa spesa?")) return; await elimina("gs_spese", s.id); ctx.ricarica(); }} style={{ border: "none", background: "none", color: C.grey }}>✕</button>}</td>
                 </tr>
               );
             })}
@@ -467,7 +493,7 @@ function TabellaSpese({ ctx, spese, aziende, titolo }) {
             )}
           </tbody>
         </table>
-      </div>
+      </div>}
     </Card>
   );
 }
