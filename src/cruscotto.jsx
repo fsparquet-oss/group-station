@@ -1,7 +1,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import { salva, elimina } from "./db";
 import { CAT_FISSI, NUOVA_CAT, chiediCategoria, opzioniCategoria, ModificaFissa, SpeseFisse, ElencoFisse } from "./spesefisse";
-import { vociFisse, totaleMese } from "./fissi";
+import { vociMese, totale } from "./fissi";
 import { C, Btn, Card, Field, Modal, Label, Segment, Vuoto, LogoAz, euro, oggi, lunedi, data as dataIt, euroC, numero } from "./ui";
 
 // Cruscotto spese e punto di pareggio (21 dic. 2026)
@@ -31,8 +31,9 @@ function giorniLavorativi(da, a, dalGiorno) {
 
 // Tutti i numeri di un'azienda nel periodo [da, a]
 export function contiAzienda(d, az, da, a, mese) {
-  const fissi = vociFisse(d, da < oggi() ? oggi() : da).filter((v) => v.azienda_id === az.id);
-  const fissiMese = totaleMese(fissi);
+  // il mese guardato (per la settimana: il mese in cui cade), solo con gli importi di quel mese
+  const fissi = vociMese(d, (mese ? da : piu(da, 3)).slice(0, 7), oggi()).filter((v) => v.azienda_id === az.id);
+  const fissiMese = totale(fissi);
   const fissiPeriodo = mese ? fissiMese : fissiMese / SETT_MESE;
   const spese = (d.spese || []).filter((s) => s.azienda_id === az.id);
   const nel = spese.filter((s) => s.data >= da && s.data <= a);
@@ -75,6 +76,7 @@ export function PaginaCruscotto({ ctx }) {
   const aziende = d.aziende.filter((x) => (admin || ctx.d.accessi.some((y) => y.email.toLowerCase() === ctx.email && y.azienda_id === x.id)));
   const conti = useMemo(() => aziende.map((az) => ({ az, ...contiAzienda(d, az, da, a, isMese) })), [d, da, a, isMese, aziende.length]);
   const scrivibili = aziende.filter((x) => puoScrivere(x.id) && x.stato !== "in pausa");
+  const giornoNuova = inCorso ? oggi() : da; // guardando gennaio, una spesa nuova parte da gennaio
   const attive = conti.filter((c) => c.az.stato !== "in pausa" || c.haDati);
   const gruppo = attive.reduce((t, c) => ({ entrate: t.entrate + c.entrate, variabili: t.variabili + c.variabili, extra: t.extra + c.extra, fissi: t.fissi + c.fissiPeriodo, pareggio: t.pareggio + (c.pareggio || 0), risultato: t.risultato + c.risultato }), { entrate: 0, variabili: 0, extra: 0, fissi: 0, pareggio: 0, risultato: 0 });
   const senzaMargine = attive.filter((c) => c.margine == null && c.fissiMese > 0);
@@ -102,7 +104,7 @@ export function PaginaCruscotto({ ctx }) {
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
         <Segment items={[["pareggio", "Pareggio"], ["fisse", "Spese fisse"], ["spese", "Variabili"]]} value={sez} onChange={setSez} />
         {mobile ? null : <div style={{ flex: 1 }} />}
-        {scrivibili.length > 0 && sez !== "fisse" && <Btn onClick={() => setNuova(scrivibili[0].id)}>+ Spesa</Btn>}
+        {scrivibili.length > 0 && sez !== "fisse" && <Btn onClick={() => setNuova({ az: scrivibili[0].id, data: giornoNuova })}>+ Spesa</Btn>}
       </div>
       {sez !== "fisse" && <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
         <Segment items={[["mese", "Mese"], ["settimana", "Settimana"]]} value={modo} onChange={setModo} />
@@ -113,7 +115,14 @@ export function PaginaCruscotto({ ctx }) {
         </div>
       </div>}
 
-      {sez === "fisse" && <SpeseFisse ctx={ctx} aziende={aziende} onApri={setFissa} />}
+      {sez === "fisse" && <>
+        <div style={{ display: "flex" }}><div style={{ display: "flex", alignItems: "center", background: C.card, borderRadius: 999, padding: "6px 4px" }}>
+          <button style={bt} onClick={() => setMese(spostaMese(mese, -1))} aria-label="Mese prima">‹</button>
+          <span style={{ fontSize: 14, fontWeight: 600, minWidth: 120, textAlign: "center" }}>{nomeMese(mese)}</span>
+          <button style={bt} onClick={() => setMese(spostaMese(mese, 1))} aria-label="Mese dopo">›</button>
+        </div></div>
+        <SpeseFisse ctx={ctx} aziende={aziende} mese={mese} nomeMese={nomeMese(mese)} onApri={setFissa} />
+      </>}
 
       {/* Il gruppo */}
       {sez === "pareggio" && <div style={{ background: C.dark, color: "#fff", borderRadius: 26, padding: 20 }}>
@@ -150,31 +159,33 @@ export function PaginaCruscotto({ ctx }) {
 
       {/* Aggiornate oggi */}
       {sez !== "fisse" && <Card style={{ padding: 16 }}>
-        <Label>Spese di oggi · {attive.filter((c) => c.aggiornataOggi).length}/{attive.length} aziende aggiornate</Label>
+        <Label>Spese di oggi</Label>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
-          {attive.map((c) => (
-            <div key={c.az.id} style={{ display: "flex", alignItems: "center", gap: 7, background: c.aggiornataOggi ? "rgba(47,125,79,.1)" : C.soft, borderRadius: 999, padding: "6px 8px 6px 10px", fontSize: 13 }}>
-              <span style={{ width: 9, height: 9, borderRadius: "50%", background: c.aggiornataOggi ? C.green : C.red }} />
-              <span style={{ fontWeight: 500 }}>{c.az.nome}</span>
-              {!c.aggiornataOggi && puoScrivere(c.az.id) && <>
-                <button onClick={() => setNuova(c.az.id)} style={{ border: "none", borderRadius: 999, background: C.text, color: "#fff", fontSize: 11.5, fontWeight: 600, padding: "4px 10px" }}>+ spesa</button>
-                <button onClick={() => segnaNessuna(c.az)} style={{ border: "none", borderRadius: 999, background: "rgba(0,0,0,.06)", fontSize: 11.5, padding: "4px 10px" }}>nessuna</button>
-              </>}
-            </div>
-          ))}
+          {attive.map((c) => {
+            const di = (d.spese || []).filter((s) => s.azienda_id === c.az.id && s.data === oggi() && s.tipo !== "nessuna"), tot = di.reduce((t, s) => t + Number(s.importo), 0);
+            return (
+              <div key={c.az.id} style={{ display: "flex", alignItems: "center", gap: 7, background: c.aggiornataOggi ? "rgba(47,125,79,.1)" : C.soft, borderRadius: 999, padding: "6px 8px 6px 10px", fontSize: 13 }}>
+                <span style={{ width: 9, height: 9, borderRadius: "50%", background: c.aggiornataOggi ? C.green : C.red }} />
+                <span style={{ fontWeight: 500 }}>{c.az.nome}</span>
+                {c.aggiornataOggi && <span style={{ color: C.grey }}>{di.length ? `${di.length} ${di.length === 1 ? "spesa" : "spese"} · ${euroC(tot)}` : "nessuna spesa"}</span>}
+                {puoScrivere(c.az.id) && <button onClick={() => setNuova({ az: c.az.id, data: oggi() })} style={{ border: "none", borderRadius: 999, background: C.text, color: "#fff", fontSize: 11.5, fontWeight: 600, padding: "4px 10px" }}>{di.length ? "+ altra" : "+ spesa"}</button>}
+                {!c.aggiornataOggi && puoScrivere(c.az.id) && <button onClick={() => segnaNessuna(c.az)} style={{ border: "none", borderRadius: 999, background: "rgba(0,0,0,.06)", fontSize: 11.5, padding: "4px 10px" }}>nessuna</button>}
+              </div>
+            );
+          })}
         </div>
       </Card>}
 
       {sez === "pareggio" && <TabellaConti ctx={ctx} conti={attive} isMese={isMese} da={da} a={a} titolo={titolo} onFissi={setFissiDi} />}
-      {sez === "spese" && <TabellaSpese ctx={ctx} spese={speseLista} aziende={scrivibili} titolo={titolo} onApri={setApri} />}
+      {sez === "spese" && <TabellaSpese key={da + modo} giorno={giornoNuova} ctx={ctx} spese={speseLista} aziende={scrivibili} titolo={titolo} onApri={setApri} />}
       {apri && <NuovaSpesa ctx={ctx} x={apri} aziende={aziende.filter((x) => puoScrivere(x.id) && (x.stato !== "in pausa" || x.id === apri.azienda_id))} onClose={() => setApri(null)} />}
 
       {sez === "pareggio" && <div style={{ fontSize: 12, color: C.grey, lineHeight: 1.5, padding: "0 6px" }}>
-        Come si calcola: punto di pareggio = (costi fissi + spese extra) ÷ margine. Il margine è quanto resta di ogni euro incassato dopo le spese variabili (materiale, subappalto, carburante…): si calcola da solo sugli ultimi 90 giorni quando ci sono entrate e almeno 10 spese variabili, altrimenti si usa quello stimato. Le entrate sono gli incassi (quelli di Squadra arrivano da soli). Costi fissi: spese fisse, scadenze che si ripetono e, per chi non ha ancora lo stipendio o l'F24 inserito, la stima dell'organigramma. Gli stipendi non vanno tra le spese del giorno.
+        Come si calcola: punto di pareggio = (costi fissi + spese extra) ÷ margine. Il margine è quanto resta di ogni euro incassato dopo le spese variabili (materiale, subappalto, carburante…): si calcola da solo sugli ultimi 90 giorni quando ci sono entrate e almeno 10 spese variabili, altrimenti si usa quello stimato. Le entrate sono gli incassi (quelli di Squadra arrivano da soli). Ogni importo sta solo nel mese della sua data. Costi fissi: quelli da pagare in quel mese e, per chi non ha ancora lo stipendio o l'F24 inserito, la stima dell'organigramma. Gli stipendi non vanno tra le spese del giorno.
       </div>}
 
-      {nuova != null && <NuovaSpesa ctx={ctx} aziende={scrivibili} iniziale={nuova} onClose={() => setNuova(null)} onFissa={(x) => { setNuova(null); setFissa(x); }} />}
-      {fissiDi && <CostiFissi ctx={ctx} az={d.aziende.find((x) => x.id === fissiDi.id) || fissiDi} onClose={() => setFissiDi(null)} onApri={(x) => { setFissiDi(null); setFissa(x); }} />}
+      {nuova != null && <NuovaSpesa ctx={ctx} aziende={scrivibili} iniziale={nuova.az} giorno={nuova.data} onClose={() => setNuova(null)} onFissa={(x) => { setNuova(null); setFissa(x); }} />}
+      {fissiDi && <CostiFissi mese={isMese ? mese : piu(sett, 3).slice(0, 7)} ctx={ctx} az={d.aziende.find((x) => x.id === fissiDi.id) || fissiDi} onClose={() => setFissiDi(null)} onApri={(x) => { setFissiDi(null); setFissa(x); }} />}
       {fissa && <ModificaFissa ctx={ctx} aziende={scrivibili} x={fissa} onClose={() => setFissa(null)} />}
     </div>
   );
@@ -182,8 +193,8 @@ export function PaginaCruscotto({ ctx }) {
 
 const catSpese = (d, tipo, valore) => opzioniCategoria(tipo === "extra" ? CAT_EXTRA : CAT_VAR, (d.spese || []).filter((s) => s.tipo === tipo).map((s) => s.categoria), valore);
 
-function NuovaSpesa({ ctx, aziende, iniziale, x: spesa, onClose, onFissa }) {
-  const [f, setF] = useState({ azienda_id: String(aziende.some((a) => a.id === iniziale) ? iniziale : aziende[0]?.id || ""), data: oggi(), importo: "", tipo: "variabile", categoria: CAT_VAR[0], descrizione: "", da_pagare_il: "", ...(spesa ? { azienda_id: String(spesa.azienda_id), data: spesa.data, importo: Math.round(Number(spesa.importo) * 100) / 100, tipo: spesa.tipo, categoria: spesa.categoria || "Altro", descrizione: spesa.descrizione || "", da_pagare_il: spesa.da_pagare_il || "" } : {}) });
+function NuovaSpesa({ ctx, aziende, iniziale, giorno, x: spesa, onClose, onFissa }) {
+  const [f, setF] = useState({ azienda_id: String(aziende.some((a) => a.id === iniziale) ? iniziale : aziende[0]?.id || ""), data: giorno || oggi(), importo: "", tipo: "variabile", categoria: CAT_VAR[0], descrizione: "", da_pagare_il: "", ...(spesa ? { azienda_id: String(spesa.azienda_id), data: spesa.data, importo: Math.round(Number(spesa.importo) * 100) / 100, tipo: spesa.tipo, categoria: spesa.categoria || "Altro", descrizione: spesa.descrizione || "", da_pagare_il: spesa.da_pagare_il || "" } : {}) });
   const giaPagata = !!spesa && (ctx.d.scadenze || []).some((s) => s.spesa_id === spesa.id && s.fatto);
   const via = async () => { if (!confirm("Eliminare questa spesa? Sparisce anche la sua scadenza non pagata.")) return; await elimina("gs_spese", spesa.id); await ctx.ricarica(); onClose(); };
   const [salvate, setSalvate] = useState(0);
@@ -220,9 +231,9 @@ function NuovaSpesa({ ctx, aziende, iniziale, x: spesa, onClose, onFissa }) {
   );
 }
 
-function CostiFissi({ ctx, az, onClose, onApri }) {
+function CostiFissi({ ctx, mese, az, onClose, onApri }) {
   const { d } = ctx;
-  const c = contiAzienda(d, az, oggi(), oggi(), true);
+  const c = contiAzienda(d, az, mese + "-01", fineMese(mese), true);
   const [margine, setMargine] = useState(az.margine_pct ?? "");
   const salvaMargine = async () => {
     const n = margine === "" ? null : numero(margine);
@@ -231,9 +242,9 @@ function CostiFissi({ ctx, az, onClose, onApri }) {
   };
   return (
     <Modal title={`${az.nome} · costi fissi e margine`} onClose={onClose} wide>
-      <div style={{ fontSize: 13, color: C.grey, marginBottom: 12 }}>Quanto costa tenere aperta l'azienda ogni mese, anche senza lavorare.</div>
-      <ElencoFisse ctx={ctx} voci={c.fissi} sospese={(d.costi_fissi || []).filter((x) => x.azienda_id === az.id && !x.attivo)} onApri={onApri} />
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 16, fontWeight: 700, padding: "12px 0 4px" }}><span>Totale costi fissi</span><span>{euroC(c.fissiMese)}/mese</span></div>
+      <div style={{ fontSize: 13, color: C.grey, marginBottom: 12 }}>{nomeMese(mese)}: solo quello che si paga in questo mese.</div>
+      <ElencoFisse ctx={ctx} voci={c.fissi} onApri={onApri} />
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 16, fontWeight: 700, padding: "12px 0 4px" }}><span>Totale {nomeMese(mese).toLowerCase()}</span><span>{euroC(c.fissiMese)}</span></div>
 
       <Btn style={{ marginTop: 10 }} onClick={() => onApri({ azienda_id: az.id })}>+ Spesa fissa</Btn>
 
@@ -291,7 +302,7 @@ function TabellaConti({ ctx, conti, isMese, da, a, titolo, onFissi }) {
   const catVar = [...new Set(nel.filter((s) => s.tipo === "variabile").map((s) => s.categoria || "Altro"))].sort(ordCat(CAT_VAR));
   const catFissi = [...new Set(conti.flatMap((c) => c.fissi).map((x) => x.categoria || "Altro"))].sort(ordCat(CAT_FISSI));
   const varCat = (c, cat) => nel.filter((s) => s.azienda_id === c.az.id && s.tipo === "variabile" && (s.categoria || "Altro") === cat).reduce((t, s) => t + Number(s.importo), 0);
-  const fisCat = (c, cat) => c.fissi.filter((x) => (x.categoria || "Altro") === cat).reduce((t, x) => t + x.mensile, 0) * fatt;
+  const fisCat = (c, cat) => c.fissi.filter((x) => (x.categoria || "Altro") === cat).reduce((t, x) => t + x.importo, 0) * fatt;
   const somma = (f) => conti.reduce((t, c) => t + (f(c) || 0), 0);
   const parG = somma((c) => c.pareggio), entG = somma((c) => c.entrate);
 
@@ -379,10 +390,10 @@ function TabellaConti({ ctx, conti, isMese, da, a, titolo, onFissi }) {
   );
 }
 
-function TabellaSpese({ ctx, spese, aziende, titolo, onApri }) {
+function TabellaSpese({ ctx, giorno, spese, aziende, titolo, onApri }) {
   const { d } = ctx;
   const [filtro, setFiltro] = useState("");
-  const [f, setF] = useState({ data: oggi(), azienda_id: String(aziende[0]?.id || ""), tipo: "variabile", categoria: CAT_VAR[0], descrizione: "", importo: "", da_pagare_il: "" });
+  const [f, setF] = useState({ data: giorno || oggi(), azienda_id: String(aziende[0]?.id || ""), tipo: "variabile", categoria: CAT_VAR[0], descrizione: "", importo: "", da_pagare_il: "" });
   const [tutte, setTutte] = useState(false);
   const refImporto = useRef(null);
   const set = (k) => (e) => { const v = e.target.value; setF((x) => ({ ...x, [k]: v, ...(k === "tipo" ? { categoria: (v === "extra" ? CAT_EXTRA : CAT_VAR)[0] } : {}) })); };

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { salva, elimina } from "./db";
-import { vociFisse, totaleMese } from "./fissi";
+import { vociMese, totale, piuMesi } from "./fissi";
 import { C, Btn, Card, Field, Modal, Label, Vuoto, LogoAz, euroC, numero, oggi, data as dataIt } from "./ui";
 
 // Spese fisse (22 dic. 2026): si scrivono una volta con nome, importo e giorno di pagamento.
@@ -47,6 +47,7 @@ export function ModificaFissa({ ctx, aziende, x, onClose }) {
     try { await salva("gs_costi_fissi", riga); await ctx.ricarica(); onClose(); } catch { setLavoro(false); }
   };
   const via = async () => { if (!confirm(`Eliminare "${x.nome}"? Spariscono anche le sue prossime scadenze non pagate.`)) return; await elimina("gs_costi_fissi", x.id); await ctx.ricarica(); onClose(); };
+  const sospendi = async () => { await salva("gs_costi_fissi", { id: x.id, attivo: !x.attivo }); await ctx.ricarica(); onClose(); };
   const due = { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 };
   const cat = opzioniCategoria(CAT_FISSI, (d.costi_fissi || []).map((y) => y.categoria), f.categoria);
   return (
@@ -69,67 +70,72 @@ export function ModificaFissa({ ctx, aziende, x, onClose }) {
         <div style={{ fontSize: 12.5, color: C.grey, lineHeight: 1.45, marginTop: -4 }}>{f.quando ? `Va da sola tra le scadenze il giorno ${Number(f.quando.slice(8))}, ${nomeFreq(f.frequenza).toLowerCase()}.` : "Metti la data del prossimo pagamento per vederla tra le scadenze."}</div>
         <Field label="Finisce il (facoltativo, per le rate)" type="date" value={f.fine} onChange={set("fine")} />
         <Field label="Note" value={f.note} onChange={set("note")} />
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>{x.id ? <Btn variant="link" onClick={via}>Elimina</Btn> : <span />}
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>{x.id ? <span style={{ display: "flex", gap: 14 }}><Btn variant="link" onClick={via}>Elimina</Btn><Btn variant="link" style={{ color: C.slate }} onClick={sospendi}>{x.attivo ? "Sospendi" : "Riattiva"}</Btn></span> : <span />}
           <div style={{ display: "flex", gap: 8 }}><Btn variant="soft" onClick={onClose}>Annulla</Btn><Btn onClick={ok} disabled={lavoro}>Salva</Btn></div></div>
       </div>
     </Modal>
   );
 }
 
-// Elenco unico: tutto quello che si vede qui è nel totale
-export function ElencoFisse({ ctx, voci, sospese = [], onApri }) {
-  const { d, mobile } = ctx;
-  const ordinate = [...voci].sort((a, b) => (CAT_FISSI.indexOf(a.categoria) + 99) % 99 - (CAT_FISSI.indexOf(b.categoria) + 99) % 99 || a.nome.localeCompare(b.nome));
-  const riga = { display: "flex", alignItems: "center", gap: 12, padding: "12px 0", borderBottom: `1px solid ${C.line}` };
-  const apri = (v) => v.origine === "fissa" ? onApri(v.costo)
-    : v.origine === "scadenza" ? onApri({ azienda_id: v.azienda_id, nome: v.nome, categoria: v.categoria, importo: v.importo, frequenza: v.frequenza, prima_scadenza: v.prossima, avviso_giorni: v.scadenza.avviso_giorni || 10 })
-    : onApri({ azienda_id: v.azienda_id, nome: v.persona ? v.nome : "F24", categoria: v.categoria, importo: v.persona ? v.importo : undefined });
-  const sospendi = async (x) => { await salva("gs_costi_fissi", { id: x.id, attivo: !x.attivo }); ctx.ricarica(); };
-  const togli = async (v) => { if (!confirm(`Togliere "${v.nome}" dai costi fissi? La scadenza resta, ma non si ripete più.`)) return; await salva("gs_scadenze", { id: v.scadenza.id, ripeti: null }); ctx.ricarica(); };
-  const sotto = (v) => {
-    if (v.origine === "scadenza") return `dalle scadenze · ${dataIt(v.prossima)}`;
-    if (v.origine === "stima") return <span style={{ color: C.amber }}>stima dall'organigramma, da inserire</span>;
-    const p = prossima(d, v.costo);
-    return p ? `prossima ${dataIt(p.data)}` : <span style={{ color: C.amber }}>manca la data</span>;
+// I costi fissi di un mese: tutto quello che si vede qui è nel totale di quel mese
+export function ElencoFisse({ ctx, voci, onApri }) {
+  const { d } = ctx;
+  const pos = (c) => { const i = CAT_FISSI.indexOf(c); return i < 0 ? 99 : i; };
+  const ordinate = [...voci].sort((a, b) => pos(a.categoria) - pos(b.categoria) || (a.data || "9").localeCompare(b.data || "9") || a.nome.localeCompare(b.nome));
+  const apri = (v) => {
+    if (v.costo || v.simile) return onApri(v.costo || v.simile);
+    if (v.origine === "stima") return onApri({ azienda_id: v.azienda_id, nome: v.persona ? v.nome : "F24", categoria: v.categoria, importo: v.persona ? v.importo : undefined });
+    onApri({ azienda_id: v.azienda_id, nome: v.nome, categoria: v.categoria, importo: v.importo, frequenza: v.frequenza || "mese", prima_scadenza: v.pagata ? piuMesi(v.data, 1) : v.data, avviso_giorni: v.scadenza.avviso_giorni || 10 });
   };
+  const togli = async (v) => { if (!confirm(`"${v.nome}" non si ripete più nei prossimi mesi? La scadenza che c'è già resta.`)) return; await salva("gs_scadenze", { id: v.scadenza.id, ripeti: null }); ctx.ricarica(); };
   return (
     <>
-      {voci.length === 0 && <Vuoto>Nessuna spesa fissa ancora. Aggiungi stipendi, affitti, assicurazioni: poi le scadenze arrivano da sole.</Vuoto>}
+      {voci.length === 0 && <Vuoto>Nessun costo fisso in questo mese.</Vuoto>}
       {ordinate.map((v) => {
-        const az = d.aziende.find((a) => a.id === v.azienda_id), puo = ctx.puoScrivere(v.azienda_id);
+        const az = d.aziende.find((a) => a.id === v.azienda_id), puo = ctx.puoScrivere(v.azienda_id), tocca = puo && !(v.origine === "scadenza" && v.pagata && !v.frequenza && !v.simile);
         return (
           <div key={v.chiave} style={riga}>
             <LogoAz a={az} size={24} />
-            <button disabled={!puo} onClick={() => apri(v)} style={{ flex: 1, minWidth: 0, border: "none", background: "none", padding: 0, textAlign: "left", color: C.text, cursor: puo ? "pointer" : "default" }}>
+            <button disabled={!tocca} onClick={() => apri(v)} style={{ flex: 1, minWidth: 0, border: "none", background: "none", padding: 0, textAlign: "left", color: C.text, cursor: tocca ? "pointer" : "default" }}>
               <div style={{ fontSize: 15, fontWeight: 550, lineHeight: 1.3 }}>{v.nome}</div>
-              <div style={{ fontSize: 12.5, color: C.grey, marginTop: 2 }}>{v.categoria} · {sotto(v)}</div>
+              <div style={{ fontSize: 12.5, color: C.grey, marginTop: 2 }}>{v.categoria} · {v.origine === "stima" ? <span style={{ color: C.amber }}>stima dall'organigramma, da inserire</span> : v.data ? <>{dataIt(v.data)}{v.pagata && <span style={{ color: C.green }}> · ✓ pagata</span>}</> : <span style={{ color: C.amber }}>manca la data</span>}</div>
             </button>
-            <div style={{ textAlign: "right" }}><div style={{ fontSize: 15, fontWeight: 650, whiteSpace: "nowrap" }}>{euroC(v.importo)}</div><div style={{ fontSize: 11.5, color: C.grey, whiteSpace: "nowrap" }}>{nomeFreq(v.frequenza).toLowerCase()}{v.frequenza !== "mese" ? ` · ${euroC(v.mensile)}/mese` : ""}</div></div>
-            {puo && !mobile && v.origine === "fissa" && <Btn small variant="soft" onClick={() => sospendi(v.costo)}>Sospendi</Btn>}
-            {puo && v.origine === "scadenza" && <button title="Togli dai costi fissi" aria-label="Togli dai costi fissi" onClick={() => togli(v)} style={{ border: "none", background: "none", color: C.grey, padding: 4 }}>✕</button>}
+            <div style={{ textAlign: "right" }}><div style={{ fontSize: 15, fontWeight: 650, whiteSpace: "nowrap" }}>{euroC(v.importo)}</div>{v.frequenza && <div style={{ fontSize: 11.5, color: C.grey, whiteSpace: "nowrap" }}>{nomeFreq(v.frequenza).toLowerCase()}</div>}</div>
+            {puo && v.origine === "scadenza" && v.frequenza && <button title="Non si ripete più" aria-label="Non si ripete più" onClick={() => togli(v)} style={{ border: "none", background: "none", color: C.grey, padding: 4 }}>✕</button>}
           </div>
         );
       })}
-      {sospese.map((x) => (
-        <div key={"x" + x.id} style={{ ...riga, opacity: 0.55 }}>
-          <button onClick={() => ctx.puoScrivere(x.azienda_id) && onApri(x)} style={{ flex: 1, border: "none", background: "none", padding: 0, textAlign: "left", color: C.text, fontSize: 14.5 }}>{x.nome} · sospesa, fuori dal totale</button>
-          <span style={{ fontSize: 14 }}>{euroC(x.importo)}</span>
-          {ctx.puoScrivere(x.azienda_id) && <Btn small variant="soft" onClick={() => sospendi(x)}>Riattiva</Btn>}
-        </div>
-      ))}
     </>
   );
 }
+const riga = { display: "flex", alignItems: "center", gap: 12, padding: "12px 0", borderBottom: `1px solid ${C.line}` };
 
-export function SpeseFisse({ ctx, aziende, onApri }) {
+export function SpeseFisse({ ctx, aziende, mese, nomeMese, onApri }) {
   const ids = new Set(aziende.map((a) => a.id));
-  const voci = vociFisse(ctx.d, oggi()).filter((v) => ids.has(v.azienda_id));
+  const voci = vociMese(ctx.d, mese, oggi()).filter((v) => ids.has(v.azienda_id));
+  const altre = (ctx.d.costi_fissi || []).filter((x) => ids.has(x.azienda_id) && (!x.attivo || !voci.some((v) => v.costo?.id === x.id)));
+  const sospendi = async (x) => { await salva("gs_costi_fissi", { id: x.id, attivo: !x.attivo }); ctx.ricarica(); };
   return (
-    <Card>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}><Label>Totale spese fisse</Label><div style={{ flex: 1 }} /><Btn small onClick={() => onApri({ azienda_id: aziende.find((a) => ctx.puoScrivere(a.id))?.id })}>+ Spesa fissa</Btn></div>
-      <div style={{ fontSize: 30, fontWeight: 500, letterSpacing: -0.8 }}>{euroC(totaleMese(voci))} <span style={{ fontSize: 14, color: C.grey, letterSpacing: 0 }}>al mese</span></div>
-      <ElencoFisse ctx={ctx} voci={voci} sospese={(ctx.d.costi_fissi || []).filter((x) => ids.has(x.azienda_id) && !x.attivo)} onApri={onApri} />
-      {voci.length > 0 && <div style={{ fontSize: 12, color: C.grey, marginTop: 12 }}>Tocca una voce per cambiarla o confermarla.</div>}
-    </Card>
+    <>
+      <Card>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}><Label>Spese fisse · {nomeMese}</Label><div style={{ flex: 1 }} /><Btn small onClick={() => onApri({ azienda_id: aziende.find((a) => ctx.puoScrivere(a.id))?.id })}>+ Spesa fissa</Btn></div>
+        <div style={{ fontSize: 30, fontWeight: 500, letterSpacing: -0.8 }}>{euroC(totale(voci))}</div>
+        <ElencoFisse ctx={ctx} voci={voci} onApri={onApri} />
+        {voci.length > 0 && <div style={{ fontSize: 12, color: C.grey, marginTop: 12 }}>Tocca una voce per cambiarla. Per correggere l'importo di un solo mese, cambialo in Scadenze.</div>}
+      </Card>
+      {altre.length > 0 && <Card>
+        <Label>Non in questo mese</Label>
+        {altre.map((x) => (
+          <div key={x.id} style={{ ...riga, opacity: x.attivo ? 0.85 : 0.55 }}>
+            <button disabled={!ctx.puoScrivere(x.azienda_id)} onClick={() => onApri(x)} style={{ flex: 1, minWidth: 0, border: "none", background: "none", padding: 0, textAlign: "left", color: C.text }}>
+              <div style={{ fontSize: 14.5, fontWeight: 500 }}>{x.nome}</div>
+              <div style={{ fontSize: 12.5, color: C.grey, marginTop: 2 }}>{!x.attivo ? "sospesa" : prossima(ctx.d, x) ? `prossima ${dataIt(prossima(ctx.d, x).data)}` : nomeFreq(x.frequenza).toLowerCase()}</div>
+            </button>
+            <span style={{ fontSize: 14 }}>{euroC(x.importo)}</span>
+            {!x.attivo && ctx.puoScrivere(x.azienda_id) && <Btn small variant="soft" onClick={() => sospendi(x)}>Riattiva</Btn>}
+          </div>
+        ))}
+      </Card>}
+    </>
   );
 }

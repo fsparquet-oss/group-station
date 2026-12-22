@@ -24,11 +24,11 @@ export function PianoCassa({ ctx, scadenze, onIncasso }) {
   const [mese, setMese] = useState(oggi().slice(0, 7));
   const [aperti, setAperti] = useState(false);
   const meseCorrente = mese === oggi().slice(0, 7);
-  // da pagare nel mese: scadenze manuali con importo (fatte e no) + quelle scadute e non pagate se è il mese corrente
+  // da pagare nel mese: solo le scadenze di quel mese (fatte e no). Quelle dei mesi prima non pagate si vedono a parte
   const conImporto = d.scadenze.filter((s) => s.importo != null && Number(s.importo) > 0);
   const delMese = conImporto.filter((s) => s.data?.slice(0, 7) === mese);
   const arretrate = meseCorrente ? conImporto.filter((s) => !s.fatto && s.data < mese + "-01") : [];
-  const daPagare = [...delMese, ...arretrate].reduce((t, s) => t + Number(s.importo), 0);
+  const daPagare = delMese.reduce((t, s) => t + Number(s.importo), 0);
   const giaPagato = delMese.filter((s) => s.fatto).reduce((t, s) => t + Number(s.importo), 0);
   const incassi = (d.incassi || []).filter((x) => x.data?.slice(0, 7) === mese).sort((a, b) => b.data.localeCompare(a.data) || b.id - a.id);
   const incassato = incassi.reduce((t, x) => t + Number(x.importo), 0);
@@ -51,7 +51,7 @@ export function PianoCassa({ ctx, scadenze, onIncasso }) {
         <button onClick={onIncasso} style={{ border: "none", borderRadius: 999, background: "#fff", color: C.text, fontSize: 13, fontWeight: 600, padding: "7px 14px" }}>+ Incasso</button>
       </div>
       <div style={{ fontSize: ctx.mobile ? 34 : 40, fontWeight: 500, letterSpacing: -1, marginTop: 6 }}>{euro(daPagare)}</div>
-      {arretrate.length > 0 && <div style={{ fontSize: 12, color: "#f0a3a5", marginTop: 2 }}>di cui {euro(arretrate.reduce((t, s) => t + Number(s.importo), 0))} scaduti e non pagati</div>}
+      {arretrate.length > 0 && <div style={{ fontSize: 12, color: "#f0a3a5", marginTop: 2 }}>a parte: {euro(arretrate.reduce((t, s) => t + Number(s.importo), 0))} dei mesi prima, scaduti e non pagati</div>}
       <div style={{ height: 5, borderRadius: 3, background: "rgba(255,255,255,.15)", margin: "14px 0 8px", overflow: "hidden" }}><div style={{ width: pct + "%", height: "100%", background: "#fff", borderRadius: 3 }} /></div>
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5, color: sub }}>
         <button onClick={() => setAperti((x) => !x)} style={{ border: "none", background: "none", color: sub, padding: 0, fontSize: 12.5, textDecoration: "underline", textUnderlineOffset: 3 }}>incassati {euro(incassato)}</button>
