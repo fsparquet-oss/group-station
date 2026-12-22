@@ -4,7 +4,7 @@ import { salva, elimina } from "./db";
 import { OggiGruppo, ControlliAzienda, SceltaGiorno, ObiettiviNumerici, AlberoOrg } from "./oggi";
 import { OrgPillole, PercorsoObiettivi } from "./infografica";
 import { creaProssima } from "./cassa";
-import { LogoAz, C, Btn, Card, Field, Modal, Chip, Dot, Vuoto, griglia, Label, Tile, Segment, Fab, euro, num, data, oggi, giorniA, settimanaScorsa, spostaSettimana, nomeSettimana, esitoKpi, coloreEsito, etichetta } from "./ui";
+import { LogoAz, C, Btn, Card, Field, Modal, Chip, Dot, Vuoto, griglia, Label, Tile, Segment, Fab, euro, num, data, oggi, giorniA, settimanaScorsa, spostaSettimana, nomeSettimana, esitoKpi, coloreEsito, etichetta, euroC, numero } from "./ui";
 
 const COEFF_COSTO = 1.95; // costo azienda stimato = netto × 1,95 (da verificare col consulente del lavoro)
 const CHECKLIST = [
@@ -775,7 +775,7 @@ function Scadenze({ ctx, azienda, scrive }) {
   const [mod, setMod] = useState(null);
   const lista = tutteScadenze(d, azienda.id);
   const fatte = d.scadenze.filter((s) => s.azienda_id === azienda.id && s.fatto).slice(-5).reverse();
-  const fatto = async (s) => { await salva("gs_scadenze", { id: s.id, fatto: true }); await ctx.ricarica(); };
+  const fatto = async (s) => { await salva("gs_scadenze", { id: s.id, fatto: true }); await creaProssima(s); await ctx.ricarica(); };
   const nomeTipo = (t) => (TIPI_SCADENZA.find((x) => x[0] === t) || [, "Altro"])[1];
   return (
     <>
@@ -789,9 +789,9 @@ function Scadenze({ ctx, azienda, scrive }) {
               <button onClick={() => scrive && manuale && fatto(s)} title={manuale ? "Segna come fatta" : "Automatica"} style={{ width: 30, height: 30, borderRadius: "50%", flexShrink: 0, background: "none", border: `1.5px ${manuale ? "solid" : "dashed"} ${C.grey}`, color: C.grey, fontSize: 12 }}>{manuale ? "" : "·"}</button>
               <div onClick={() => scrive && manuale && setMod(s)} style={{ flex: 1, minWidth: 0, cursor: scrive && manuale ? "pointer" : "default" }}>
                 <div style={{ fontSize: 16.5, fontWeight: 600, lineHeight: 1.3 }}>{s.titolo}</div>
-                <div style={{ fontSize: 13.5, color: C.grey, marginTop: 3 }}>{data(s.data)} · {manuale ? nomeTipo(s.tipo) : s.tipo === "revisione" ? "attrezzatura" : "persona"}{s.persona && manuale ? ` · ${s.persona.nome || s.persona.ruolo}` : ""}</div>
+                <div style={{ fontSize: 13.5, color: C.grey, marginTop: 3 }}>{data(s.data)} · {s.costo_fisso_id ? "Spesa fissa" : s.spesa_id ? "Spesa" : manuale ? nomeTipo(s.tipo) : s.tipo === "revisione" ? "attrezzatura" : "persona"}{s.persona && manuale ? ` · ${s.persona.nome || s.persona.ruolo}` : ""}</div>
               </div>
-              {s.importo != null && <span style={{ fontSize: 15, fontWeight: 600, whiteSpace: "nowrap" }}>{euro(s.importo)}</span>}
+              {s.importo != null && <span style={{ fontSize: 15, fontWeight: 600, whiteSpace: "nowrap" }}>{euroC(s.importo)}</span>}
               <Chip color={col === C.grey ? C.slate : col} bg={col === C.red ? "#f8e3e3" : col === C.amber ? "#fbf0dc" : C.soft} style={{ fontSize: 12.5, padding: "5px 11px" }}>{s.giorni < 0 ? `Scaduta da ${-s.giorni} gg` : s.giorni === 0 ? "Oggi" : `Tra ${s.giorni} gg`}</Chip>
             </div>
           );
@@ -808,9 +808,10 @@ export function ModificaScadenza({ ctx, azienda, s, onClose }) {
   const [f, setF] = useState(s);
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
   const pers = ctx.d.persone.filter((p) => p.azienda_id === azienda.id && p.nome);
+  const collegata = !!(f.costo_fisso_id || f.spesa_id);
   const ok = async (rinnova) => {
     if (!f.titolo || !f.data) return alert("Scrivi titolo e data");
-    const importo = f.importo === "" || f.importo == null ? null : Number(String(f.importo).replace(/\./g, "").replace(",", "."));
+    const importo = f.importo === "" || f.importo == null ? null : numero(f.importo);
     await salva("gs_scadenze", { id: f.id, azienda_id: azienda.id, titolo: f.titolo, tipo: f.tipo, data: f.data, avviso_giorni: Number(f.avviso_giorni) || 30, persona_id: f.persona_id ? Number(f.persona_id) : null, note: f.note || null, fatto: !!f.fatto, importo, ripeti: f.ripeti || null });
     if (f.fatto && !s.fatto && f.ripeti && !rinnova) await creaProssima({ ...f, azienda_id: azienda.id, importo });
     if (rinnova) { const n = new Date(f.data + "T12:00:00"); n.setFullYear(n.getFullYear() + 1);
@@ -821,6 +822,7 @@ export function ModificaScadenza({ ctx, azienda, s, onClose }) {
   return (
     <Modal title={f.id ? "Scadenza" : "Nuova scadenza"} onClose={onClose}>
       <div style={{ display: "grid", gap: 12 }}>
+        {collegata && <div style={{ fontSize: 13, color: C.slate, lineHeight: 1.45, background: C.soft, borderRadius: 14, padding: "10px 14px" }}>{f.costo_fisso_id ? "Arriva dalle spese fisse. Qui cambi solo questa volta; per cambiarla sempre vai in Spese e pareggio › Spese fisse." : "Arriva da una spesa segnata in Spese e pareggio. Se cambia l'importo, correggilo lì."}</div>}
         <Field label="Cosa scade" value={f.titolo} onChange={set("titolo")} placeholder="Es. DURC Parquetti Group" />
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10 }}>
           <Field label="Tipo" value={f.tipo} onChange={set("tipo")} options={TIPI_SCADENZA.map(([v, l]) => ({ value: v, label: l }))} />
@@ -829,13 +831,13 @@ export function ModificaScadenza({ ctx, azienda, s, onClose }) {
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
           <Field label="Importo (€)" type="number" value={f.importo} onChange={set("importo")} placeholder="Es. 6200" />
-          <Field label="Si ripete" value={f.ripeti || ""} onChange={set("ripeti")} options={[{ value: "", label: "No" }, { value: "mese", label: "Ogni mese" }, { value: "trimestre", label: "Ogni 3 mesi" }, { value: "anno", label: "Ogni anno" }]} />
+          {!collegata && <Field label="Si ripete" value={f.ripeti || ""} onChange={set("ripeti")} options={[{ value: "", label: "No" }, { value: "mese", label: "Ogni mese" }, { value: "trimestre", label: "Ogni 3 mesi" }, { value: "anno", label: "Ogni anno" }]} />}
         </div>
         <Field label="Riguarda (facoltativo)" value={f.persona_id ?? ""} onChange={set("persona_id")} options={[{ value: "", label: "— l'azienda" }, ...pers.map((p) => ({ value: p.id, label: p.nome }))]} />
         <Field label="Note" area={2} value={f.note} onChange={set("note")} />
         <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13.5 }}><input type="checkbox" checked={!!f.fatto} onChange={(e) => set("fatto")(e.target.checked)} style={{ accentColor: C.red }} />Già fatta / rinnovata</label>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>{f.id ? <Btn variant="link" onClick={del}>Elimina</Btn> : <span />}
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><Btn variant="soft" onClick={onClose}>Annulla</Btn>{f.fatto && <Btn variant="ghost" onClick={() => ok(true)}>Salva e crea quella dell'anno prossimo</Btn>}<Btn onClick={() => ok(false)}>Salva</Btn></div></div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><Btn variant="soft" onClick={onClose}>Annulla</Btn>{f.fatto && !collegata && <Btn variant="ghost" onClick={() => ok(true)}>Salva e crea quella dell'anno prossimo</Btn>}<Btn onClick={() => ok(false)}>Salva</Btn></div></div>
       </div>
     </Modal>
   );
@@ -880,7 +882,7 @@ function Obiettivi({ ctx, azienda, scrive }) {
 export function ModificaObiettivo({ ctx, azienda, o, onClose }) {
   const [f, setF] = useState(o);
   const s = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
-  const n = (v) => v === "" || v == null ? null : Number(String(v).replace(/\./g, "").replace(",", "."));
+  const n = (v) => v === "" || v == null ? null : numero(v);
   const ok = async () => { if (!f.titolo) return alert("Scrivi l'obiettivo"); if (!azienda && !f.azienda_id) return alert("Scegli l'azienda"); await salva("gs_obiettivi", { id: f.id, azienda_id: azienda ? azienda.id : Number(f.azienda_id), titolo: f.titolo, descrizione: f.descrizione || null, scadenza: f.scadenza || null, stato: f.stato, responsabile: f.responsabile || null, valore_obiettivo: n(f.valore_obiettivo), valore_attuale: n(f.valore_attuale), unita: f.unita || null }); await ctx.ricarica(); onClose(); };
   const del = async () => { if (!confirm("Eliminare l'obiettivo?")) return; await elimina("gs_obiettivi", f.id); await ctx.ricarica(); onClose(); };
   return (

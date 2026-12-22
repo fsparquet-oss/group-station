@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { salva, elimina } from "./db";
-import { C, Btn, Card, Field, Modal, Vuoto, Label, Anello, vetro, euro, data, giorniA, oggi } from "./ui";
+import { C, Btn, Card, Field, Modal, Vuoto, Label, Anello, vetro, euro, data, giorniA, oggi, numero } from "./ui";
 
 // ─────────────────────────────────────────── CALCOLI
 const AL_MESE = { settimana: 52 / 12, mese: 1, bimestre: 1 / 2, trimestre: 1 / 3, semestre: 1 / 6, anno: 1 / 12 };
@@ -193,7 +193,7 @@ function ModificaFissa({ ctx, f: iniziale, onClose }) {
   const [f, setF] = useState(iniziale);
   const s = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
   const ok = async () => {
-    const imp = Number(String(f.importo ?? "").replace(/\./g, "").replace(",", "."));
+    const imp = numero(f.importo);
     if (!f.nome || isNaN(imp)) return alert("Scrivi nome e importo");
     await salva("gs_vita_fisse", { id: f.id, tipo: f.tipo, nome: f.nome, categoria: f.categoria || null, importo: imp, frequenza: f.frequenza, giorno: f.giorno ? Number(f.giorno) : null, attivo: f.attivo !== false, note: f.note || null, ordine: f.ordine ?? ctx.d.vita_fisse.length + 1 });
     await ctx.ricarica(); onClose();

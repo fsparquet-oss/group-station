@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { supabase } from "./supabase";
 import { salva, elimina } from "./db";
-import { C, Btn, Card, Field, Modal, Dot, Vuoto, Label, Anello, Segment, vetro, euro, num, data, giorniA } from "./ui";
+import { C, Btn, Card, Field, Modal, Dot, Vuoto, Label, Anello, Segment, vetro, euro, num, data, giorniA, numero } from "./ui";
 import { SceltaGiorno } from "./oggi";
 import { AnalisiSoldi, BachecaSpunti, SpeseFisse } from "./soldi";
 import { PianoBibbia } from "./bibbia";
@@ -207,7 +207,7 @@ function SchedaObiettivo({ o, onApri, onVersa }) {
 function Versa({ ctx, o, onClose }) {
   const [v, setV] = useState("");
   const ok = async () => {
-    const n = Number(String(v).replace(/\./g, "").replace(",", "."));
+    const n = numero(v);
     if (!n || isNaN(n)) return alert("Scrivi un importo");
     await salva("gs_vita_obiettivi", { id: o.id, valore_attuale: Number(o.valore_attuale || 0) + n });
     await ctx.ricarica(); onClose();
@@ -224,7 +224,7 @@ function Versa({ ctx, o, onClose }) {
 function ModificaObVita({ ctx, o, onClose }) {
   const [f, setF] = useState(o);
   const s = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
-  const n = (v) => v === "" || v == null ? null : Number(String(v).replace(/\./g, "").replace(",", "."));
+  const n = (v) => v === "" || v == null ? null : numero(v);
   const ok = async () => {
     if (!f.titolo) return alert("Scrivi il nome");
     await salva("gs_vita_obiettivi", { id: f.id, area: f.area, tipo: f.tipo, titolo: f.titolo, valore_attuale: n(f.valore_attuale) || 0, valore_obiettivo: n(f.valore_obiettivo), unita: f.unita || null, scadenza: f.scadenza || null, note: f.note || null, ordine: f.ordine ?? ctx.d.vita_obiettivi.length + 1 });

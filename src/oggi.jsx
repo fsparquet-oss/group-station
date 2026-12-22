@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { supabase } from "./supabase";
 import { salva, elimina } from "./db";
-import { C, Btn, Card, Field, Modal, Chip, Dot, Vuoto, Label, num, data, oggi, giorniA } from "./ui";
+import { C, Btn, Card, Field, Modal, Chip, Dot, Vuoto, Label, num, data, oggi, giorniA, pulisciNumero } from "./ui";
 
 // ─────────────────────────────────────────── GIORNO
 const spostaGiorno = (g, n) => { const d = new Date(g + "T12:00:00"); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
@@ -56,7 +56,7 @@ export function ControlliAzienda({ ctx, azienda, scrive, titolo, onApri }) {
     await ctx.ricarica();
   }
   const salvaNumero = async (c) => {
-    const t = testo.replace(/\./g, "").replace(",", ".").trim();
+    const t = pulisciNumero(testo);
     setModifica(null);
     if (t === "" && val(c)) { await elimina("gs_controlli_valori", val(c).id); await ctx.ricarica(); return; }
     if (t === "" || isNaN(Number(t))) return;
@@ -192,7 +192,7 @@ export function ObiettiviNumerici({ ctx, lista, scrive, onApri, mostraAzienda })
   const [modifica, setModifica] = useState(null);
   const [testo, setTesto] = useState("");
   const salvaAttuale = async (o) => {
-    const t = testo.replace(/\./g, "").replace(",", ".").trim();
+    const t = pulisciNumero(testo);
     setModifica(null);
     if (t !== "" && isNaN(Number(t))) return;
     const v = t === "" ? null : Number(t);

@@ -5,6 +5,7 @@ import { C, LogoAz, Btn, Card, Chip, Dot, Vuoto, Label, Anello, Linee, vetro, nu
 import { tutteScadenze, coloreScad, OrgPerAzienda, ModificaScadenza, ModificaObiettivo } from "./views";
 import { OggiGruppo, statoControlli } from "./oggi";
 import { PercorsoObiettivi } from "./infografica";
+import { ModificaFissa } from "./spesefisse";
 import { PianoCassa, NuovoIncasso, TimelineScadenze, segnaPagata } from "./cassa";
 
 const attiveDi = (ctx) => ctx.d.aziende.filter((a) => a.stato !== "in pausa" && (ctx.admin || ctx.d.accessi.some((x) => x.azienda_id === a.id && x.email.toLowerCase() === ctx.email)));
@@ -228,6 +229,8 @@ export function PaginaScadenze({ ctx }) {
   const [nuova, setNuova] = useState(null);
   const [mod, setMod] = useState(null);
   const [incasso, setIncasso] = useState(false);
+  const [fissa, setFissa] = useState(null);
+  const scrivibili = attive.filter((a) => ctx.puoScrivere(a.id));
   const parquetti = d.aziende.find((a) => a.id === 1) || attive[0];
   return (
     <>
@@ -236,13 +239,14 @@ export function PaginaScadenze({ ctx }) {
         <div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "2px 2px 12px" }}>
             <Label>Prossime scadenze</Label>
-            {ctx.admin && <Btn small onClick={() => setNuova({ azienda_id: parquetti?.id, tipo: "f24", avviso_giorni: 30 })}>+ Scadenza</Btn>}
+            {scrivibili.length > 0 && <div style={{ display: "flex", gap: 8 }}><Btn small variant="soft" onClick={() => setFissa({ azienda_id: scrivibili.find((a) => a.id === 1)?.id || scrivibili[0].id })}>+ Spesa fissa</Btn><Btn small onClick={() => setNuova({ azienda_id: parquetti?.id, tipo: "f24", avviso_giorni: 30 })}>+ Scadenza</Btn></div>}
           </div>
           <TimelineScadenze ctx={ctx} lista={lista} onApri={setMod} onPagata={(s) => segnaPagata(ctx, s)} />
           <div style={{ fontSize: 12, color: C.grey, margin: "10px 4px 0" }}>Rosso entro 7 giorni · giallo entro 30 · verde oltre. Tocca il pallino quando è pagata.</div>
         </div>
       </div>
-      {nuova && <SceltaAziendaScadenza ctx={ctx} aziende={attive} s={nuova} onClose={() => setNuova(null)} />}
+      {fissa && <ModificaFissa ctx={ctx} aziende={scrivibili} x={fissa} onClose={() => setFissa(null)} />}
+      {nuova && <SceltaAziendaScadenza ctx={ctx} aziende={scrivibili} s={nuova} onClose={() => setNuova(null)} />}
       {mod && <ModificaScadenza ctx={ctx} azienda={d.aziende.find((a) => a.id === mod.azienda_id)} s={mod} onClose={() => setMod(null)} />}
       {incasso && <NuovoIncasso ctx={ctx} onClose={() => setIncasso(false)} />}
     </>

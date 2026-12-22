@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { salva } from "./db";
-import { C, Vuoto, Anello, num, data, giorniA } from "./ui";
+import { C, Vuoto, Anello, num, data, giorniA, pulisciNumero } from "./ui";
 
 // ─────────────────────────────────────────── ORGANIGRAMMA A PILLOLE (stile infografica)
 const LINEA = "#b9b8b5";
@@ -97,7 +97,7 @@ export function PercorsoObiettivi({ ctx, lista, scrive, onApri }) {
   const [testo, setTesto] = useState("");
   const fmt = (v, u) => v == null ? "—" : u === "€" ? num(v, "€") : Number(v).toLocaleString("it-IT", { maximumFractionDigits: 1, useGrouping: "always" });
   const salvaAttuale = async (o) => {
-    const t = testo.replace(/\./g, "").replace(",", ".").trim();
+    const t = pulisciNumero(testo);
     setModifica(null);
     if (t !== "" && isNaN(Number(t))) return;
     const v = t === "" ? null : Number(t);

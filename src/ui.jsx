@@ -41,6 +41,15 @@ export function Linee({ serie, etichette, evidenzia, altezza = 120 }) {
 }
 
 export const euro = (n) => n == null || n === "" || isNaN(n) ? "—" : "€ " + Math.round(Number(n)).toLocaleString("it-IT", { useGrouping: "always" });
+// Con i centesimi quando ci sono (scadenze e spese)
+export const euroC = (n) => n == null || n === "" || isNaN(n) ? "—" : "€ " + Number(n).toLocaleString("it-IT", { useGrouping: "always", minimumFractionDigits: Number.isInteger(Math.round(Number(n) * 100) / 100) ? 0 : 2, maximumFractionDigits: 2 });
+// Numeri scritti a mano: "1.234,50", "1.234", "243,96" e anche "243.96" (così li passano i campi numerici del browser)
+export const pulisciNumero = (v) => {
+  const s = String(v ?? "").replace(/[€\s]/g, "");
+  if (s.includes(",")) return s.replace(/\./g, "").replace(",", ".");
+  return /^-?[1-9]\d{0,2}(\.\d{3})+$/.test(s) ? s.replace(/\./g, "") : s;
+};
+export const numero = (v) => Number(pulisciNumero(v));
 export const num = (n, unita) => {
   if (n == null || n === "" || isNaN(n)) return "—";
   if (unita === "€") return euro(n);

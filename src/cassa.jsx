@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { salva, elimina } from "./db";
-import { C, Btn, Card, Field, Modal, Label, Vuoto, euro, data, oggi } from "./ui";
+import { C, Btn, Card, Field, Modal, Label, Vuoto, euro, data, oggi, euroC, numero } from "./ui";
 
 // Piano di cassa (30 nov. 2026, idea di Beatrice): le scadenze hanno un importo; da qui
 // quanto deve entrare nel mese e al giorno. Gli incassi arrivano da Squadra (trigger su lavori) o a mano.
@@ -69,7 +69,7 @@ export function PianoCassa({ ctx, scadenze, onIncasso }) {
             <div key={x.id} style={{ display: "flex", gap: 10, fontSize: 13, padding: "5px 0", alignItems: "center" }}>
               <span style={{ width: 44, color: sub }}>{Number(x.data.slice(8))}/{Number(x.data.slice(5, 7))}</span>
               <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{x.descrizione || "Incasso"}{x.origine === "squadra" ? <span style={{ color: sub }}> · Squadra</span> : ""}</span>
-              <span style={{ fontWeight: 600 }}>{euro(x.importo)}</span>
+              <span style={{ fontWeight: 600 }}>{euroC(x.importo)}</span>
               {x.origine !== "squadra" && <button onClick={async () => { if (!confirm("Eliminare questo incasso?")) return; await elimina("gs_incassi", x.id); ctx.ricarica(); }} style={{ border: "none", background: "none", color: sub, fontSize: 13 }}>✕</button>}
             </div>
           ))}
@@ -83,7 +83,7 @@ export function NuovoIncasso({ ctx, onClose }) {
   const [f, setF] = useState({ data: oggi(), importo: "", descrizione: "" });
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
   const ok = async () => {
-    const n = Number(String(f.importo).replace(/\./g, "").replace(",", "."));
+    const n = numero(f.importo);
     if (!n) return alert("Scrivi l'importo");
     await salva("gs_incassi", { azienda_id: 1, data: f.data, importo: n, descrizione: f.descrizione || null, origine: "manuale" });
     await ctx.ricarica(); onClose();
@@ -119,11 +119,11 @@ export function TimelineScadenze({ ctx, lista, onApri, onPagata }) {
             <div onClick={() => manuale && onApri(s)} style={{ flex: 1, minWidth: 0, cursor: manuale ? "pointer" : "default" }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline" }}>
                 <span style={{ fontSize: 15.5, fontWeight: 500, lineHeight: 1.3 }}>{s.titolo}</span>
-                <span style={{ fontSize: 15.5, fontWeight: 600, whiteSpace: "nowrap" }}>{s.importo != null ? euro(s.importo) : manuale ? <span style={{ fontSize: 12.5, color: C.grey, fontWeight: 400 }}>+ importo</span> : ""}</span>
+                <span style={{ fontSize: 15.5, fontWeight: 600, whiteSpace: "nowrap" }}>{s.importo != null ? euroC(s.importo) : manuale ? <span style={{ fontSize: 12.5, color: C.grey, fontWeight: 400 }}>+ importo</span> : ""}</span>
               </div>
               <div style={{ fontSize: 12.5, color: s.giorni <= 7 ? C.red : C.grey, marginTop: 2 }}>
                 {s.giorni < 0 ? `scaduta da ${-s.giorni} giorni` : s.giorni === 0 ? "oggi" : `tra ${s.giorni} ${s.giorni === 1 ? "giorno" : "giorni"}`} · {data(s.data)}
-                {s.ripeti ? ` · ogni ${s.ripeti}` : ""}{az && az.id !== 1 ? ` · ${az.nome}` : ""}
+                {s.ripeti ? ` · ogni ${s.ripeti}` : ""}{s.costo_fisso_id ? " · spesa fissa" : s.spesa_id ? " · spesa" : ""}{az && az.id !== 1 ? ` · ${az.nome}` : ""}
               </div>
             </div>
           </div>
