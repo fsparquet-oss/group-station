@@ -1,10 +1,11 @@
 import React, { useMemo, useRef, useState } from "react";
 import { salva, elimina } from "./db";
-import { CAT_FISSI, NUOVA_CAT, chiediCategoria, opzioniCategoria, nomeFreq, ModificaFissa, SpeseFisse } from "./spesefisse";
+import { CAT_FISSI, NUOVA_CAT, chiediCategoria, opzioniCategoria, ModificaFissa, SpeseFisse, ElencoFisse } from "./spesefisse";
+import { vociFisse, totaleMese } from "./fissi";
 import { C, Btn, Card, Field, Modal, Label, Segment, Vuoto, LogoAz, euro, oggi, lunedi, data as dataIt, euroC, numero } from "./ui";
 
 // Cruscotto spese e punto di pareggio (21 dic. 2026)
-// - Costi fissi: si mettono una volta sola per azienda (affitto, leasing, assicurazioni…) + il personale dall'organigramma
+// - Costi fissi: si calcolano in fissi.js (spese fisse + scadenze che si ripetono + stima del personale mancante)
 // - Spese del giorno: variabili (legate ai lavori) o extra (una tantum), segnate ogni giorno per ogni azienda
 // - Punto di pareggio = (costi fissi + extra) / margine di contribuzione
 //   margine reale = 1 − spese variabili / entrate degli ultimi 90 giorni; se mancano i dati si usa quello stimato dell'azienda
@@ -30,9 +31,8 @@ function giorniLavorativi(da, a, dalGiorno) {
 
 // Tutti i numeri di un'azienda nel periodo [da, a]
 export function contiAzienda(d, az, da, a, mese) {
-  const fissi = (d.costi_fissi || []).filter((x) => x.azienda_id === az.id && x.attivo && x.nel_pareggio !== false && (!x.fine || x.fine >= da));
-  const personale = (d.persone || []).filter((p) => p.azienda_id === az.id && (p.nome || "").trim() && Number(p.costo_mensile) > 0).reduce((t, p) => t + Number(p.costo_mensile), 0);
-  const fissiMese = fissi.reduce((t, x) => t + Number(x.importo_mensile || 0), 0) + personale;
+  const fissi = vociFisse(d, da < oggi() ? oggi() : da).filter((v) => v.azienda_id === az.id);
+  const fissiMese = totaleMese(fissi);
   const fissiPeriodo = mese ? fissiMese : fissiMese / SETT_MESE;
   const spese = (d.spese || []).filter((s) => s.azienda_id === az.id);
   const nel = spese.filter((s) => s.data >= da && s.data <= a);
@@ -51,7 +51,7 @@ export function contiAzienda(d, az, da, a, mese) {
   const pareggio = margine && fissiPeriodo + extra > 0 ? (fissiPeriodo + extra) / margine : null;
   const risultato = entrate - variabili - extra - fissiPeriodo;
   const aggiornataOggi = spese.some((s) => s.data === oggi());
-  return { fissi, personale, fissiMese, fissiPeriodo, variabili, extra, entrate, margine, reale, stimato, pareggio, risultato, aggiornataOggi, haDati: fissiMese > 0 || nel.length > 0 || entrate > 0 };
+  return { fissi, fissiMese, fissiPeriodo, variabili, extra, entrate, margine, reale, stimato, pareggio, risultato, aggiornataOggi, haDati: fissiMese > 0 || nel.length > 0 || entrate > 0 };
 }
 
 export function PaginaCruscotto({ ctx }) {
@@ -170,7 +170,7 @@ export function PaginaCruscotto({ ctx }) {
       {apri && <NuovaSpesa ctx={ctx} x={apri} aziende={aziende.filter((x) => puoScrivere(x.id) && (x.stato !== "in pausa" || x.id === apri.azienda_id))} onClose={() => setApri(null)} />}
 
       {sez === "pareggio" && <div style={{ fontSize: 12, color: C.grey, lineHeight: 1.5, padding: "0 6px" }}>
-        Come si calcola: punto di pareggio = (costi fissi + spese extra) ÷ margine. Il margine è quanto resta di ogni euro incassato dopo le spese variabili (materiale, subappalto, carburante…): si calcola da solo sugli ultimi 90 giorni quando ci sono entrate e almeno 10 spese variabili, altrimenti si usa quello stimato. Le entrate sono gli incassi (quelli di Squadra arrivano da soli). Il personale viene dall'organigramma: gli stipendi mettili nelle spese fisse per averli tra le scadenze, non tra le spese del giorno.
+        Come si calcola: punto di pareggio = (costi fissi + spese extra) ÷ margine. Il margine è quanto resta di ogni euro incassato dopo le spese variabili (materiale, subappalto, carburante…): si calcola da solo sugli ultimi 90 giorni quando ci sono entrate e almeno 10 spese variabili, altrimenti si usa quello stimato. Le entrate sono gli incassi (quelli di Squadra arrivano da soli). Costi fissi: spese fisse, scadenze che si ripetono e, per chi non ha ancora lo stipendio o l'F24 inserito, la stima dell'organigramma. Gli stipendi non vanno tra le spese del giorno.
       </div>}
 
       {nuova != null && <NuovaSpesa ctx={ctx} aziende={scrivibili} iniziale={nuova} onClose={() => setNuova(null)} onFissa={(x) => { setNuova(null); setFissa(x); }} />}
@@ -222,7 +222,6 @@ function NuovaSpesa({ ctx, aziende, iniziale, x: spesa, onClose, onFissa }) {
 
 function CostiFissi({ ctx, az, onClose, onApri }) {
   const { d } = ctx;
-  const lista = (d.costi_fissi || []).filter((x) => x.azienda_id === az.id).sort((a, b) => (a.ordine || 0) - (b.ordine || 0) || a.id - b.id);
   const c = contiAzienda(d, az, oggi(), oggi(), true);
   const [margine, setMargine] = useState(az.margine_pct ?? "");
   const salvaMargine = async () => {
@@ -233,15 +232,8 @@ function CostiFissi({ ctx, az, onClose, onApri }) {
   return (
     <Modal title={`${az.nome} · costi fissi e margine`} onClose={onClose} wide>
       <div style={{ fontSize: 13, color: C.grey, marginBottom: 12 }}>Quanto costa tenere aperta l'azienda ogni mese, anche senza lavorare.</div>
-      {lista.length === 0 && <Vuoto>Nessun costo fisso ancora.</Vuoto>}
-      {lista.map((x) => (
-        <button key={x.id} onClick={() => onApri(x)} style={{ display: "flex", width: "100%", alignItems: "center", gap: 10, padding: "9px 0", border: "none", borderBottom: `1px solid ${C.line}`, background: "none", textAlign: "left", color: C.text, fontSize: 14, opacity: x.attivo ? 1 : 0.45 }}>
-          <span style={{ flex: 1, minWidth: 0 }}>{x.nome} <span style={{ color: C.grey, fontSize: 12.5 }}>· {x.categoria}{x.nel_pareggio === false ? " · fuori dal pareggio" : ""}{x.attivo ? "" : " · sospesa"}</span></span>
-          <span style={{ textAlign: "right" }}><b style={{ fontWeight: 600 }}>{euroC(x.importo)}</b> <span style={{ color: C.grey, fontSize: 12.5 }}>{nomeFreq(x.frequenza).toLowerCase()}</span></span>
-        </button>
-      ))}
-      {c.personale > 0 && <div style={{ display: "flex", gap: 10, padding: "8px 0", borderBottom: `1px solid ${C.line}`, fontSize: 14 }}><span style={{ flex: 1 }}>Personale <span style={{ color: C.grey, fontSize: 12.5 }}>· dall'organigramma (solo ruoli con una persona)</span></span><span style={{ fontWeight: 600 }}>{euro(c.personale)}/mese</span></div>}
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 15, fontWeight: 700, padding: "10px 0 4px" }}><span>Nel pareggio</span><span>{euro(c.fissiMese)}/mese</span></div>
+      <ElencoFisse ctx={ctx} voci={c.fissi} sospese={(d.costi_fissi || []).filter((x) => x.azienda_id === az.id && !x.attivo)} onApri={onApri} />
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 16, fontWeight: 700, padding: "12px 0 4px" }}><span>Totale costi fissi</span><span>{euroC(c.fissiMese)}/mese</span></div>
 
       <Btn style={{ marginTop: 10 }} onClick={() => onApri({ azienda_id: az.id })}>+ Spesa fissa</Btn>
 
@@ -299,7 +291,7 @@ function TabellaConti({ ctx, conti, isMese, da, a, titolo, onFissi }) {
   const catVar = [...new Set(nel.filter((s) => s.tipo === "variabile").map((s) => s.categoria || "Altro"))].sort(ordCat(CAT_VAR));
   const catFissi = [...new Set(conti.flatMap((c) => c.fissi).map((x) => x.categoria || "Altro"))].sort(ordCat(CAT_FISSI));
   const varCat = (c, cat) => nel.filter((s) => s.azienda_id === c.az.id && s.tipo === "variabile" && (s.categoria || "Altro") === cat).reduce((t, s) => t + Number(s.importo), 0);
-  const fisCat = (c, cat) => c.fissi.filter((x) => (x.categoria || "Altro") === cat).reduce((t, x) => t + Number(x.importo_mensile || 0), 0) * fatt;
+  const fisCat = (c, cat) => c.fissi.filter((x) => (x.categoria || "Altro") === cat).reduce((t, x) => t + x.mensile, 0) * fatt;
   const somma = (f) => conti.reduce((t, c) => t + (f(c) || 0), 0);
   const parG = somma((c) => c.pareggio), entG = somma((c) => c.entrate);
 
@@ -307,7 +299,7 @@ function TabellaConti({ ctx, conti, isMese, da, a, titolo, onFissi }) {
   R.push({ sez: "Entrate" }, { label: "Incassi", f: (c) => c.entrate, forte: true });
   R.push({ sez: "Spese variabili" }, ...catVar.map((cat) => ({ label: cat, f: (c) => varCat(c, cat), rientro: true })), { label: "Totale variabili", f: (c) => c.variabili, forte: true });
   R.push({ label: "Spese extra (una tantum)", f: (c) => c.extra });
-  R.push({ sez: `Costi fissi${isMese ? "" : " (quota della settimana)"}` }, ...catFissi.map((cat) => ({ label: cat, f: (c) => fisCat(c, cat), rientro: true, clic: true })), { label: "Personale (organigramma)", f: (c) => c.personale * fatt, rientro: true }, { label: "Totale costi fissi", f: (c) => c.fissiPeriodo, forte: true, clic: true });
+  R.push({ sez: `Costi fissi${isMese ? "" : " (quota della settimana)"}` }, ...catFissi.map((cat) => ({ label: cat, f: (c) => fisCat(c, cat), rientro: true, clic: true })), { label: "Totale costi fissi", f: (c) => c.fissiPeriodo, forte: true, clic: true });
   R.push({ sez: "Pareggio" }, { label: "Margine", tipo: "margine" });
   R.push({ label: `Pareggio ${isMese ? "mese" : "settimana"}`, f: (c) => c.pareggio, tot: parG, forte: true, evid: true });
   R.push({ label: `Pareggio ${isMese ? "settimana" : "mese"}`, f: (c) => (c.pareggio == null ? null : isMese ? c.pareggio / SETT_MESE : c.pareggio * SETT_MESE), tot: isMese ? parG / SETT_MESE : parG * SETT_MESE });

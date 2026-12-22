@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { salva, elimina } from "./db";
+import { giaFissa } from "./fissi";
 import { C, Btn, Card, Field, Modal, Label, Vuoto, euro, data, oggi, euroC, numero } from "./ui";
 
 // Piano di cassa (30 nov. 2026, idea di Beatrice): le scadenze hanno un importo; da qui
@@ -137,10 +138,11 @@ export function TimelineScadenze({ ctx, lista, onApri, onPagata }) {
 export async function segnaPagata(ctx, s) {
   if (!confirm(`Segnare "${s.titolo}" come pagata / fatta?`)) return;
   await salva("gs_scadenze", { id: s.id, fatto: true });
-  await creaProssima(s);
+  await creaProssima(s, ctx.d);
   await ctx.ricarica();
 }
-export async function creaProssima(s) {
+export async function creaProssima(s, d) {
+  if (d && giaFissa(d, s)) return; // la prossima arriva già dalla spesa fissa
   const mesi = { mese: 1, trimestre: 3, anno: 12 }[s.ripeti];
   if (!mesi) return;
   const n = new Date(s.data + "T12:00:00"); n.setMonth(n.getMonth() + mesi);

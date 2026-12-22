@@ -1,11 +1,11 @@
 import React, { useState } from "react";
 import { salva, elimina } from "./db";
+import { vociFisse, totaleMese } from "./fissi";
 import { C, Btn, Card, Field, Modal, Label, Vuoto, LogoAz, euroC, numero, oggi, data as dataIt } from "./ui";
 
 // Spese fisse (22 dic. 2026): si scrivono una volta con nome, importo e giorno di pagamento.
 // Le scadenze le crea il database da solo (trigger + controllo ogni notte: gs_genera_scadenze_fisse).
 export const CAT_FISSI = ["Stipendi", "Contributi e F24", "Affitto", "Leasing e rate furgoni", "Rate e finanziamenti", "Assicurazioni", "Software e abbonamenti", "Commercialista e consulenti", "Utenze", "Telefono", "Altro"];
-const GIA_NEL_PERSONALE = ["Stipendi", "Contributi e F24"]; // il costo del personale arriva già dall'organigramma
 export const FREQ = [["mese", "Ogni mese"], ["bimestre", "Ogni 2 mesi"], ["trimestre", "Ogni 3 mesi"], ["semestre", "Ogni 6 mesi"], ["anno", "Ogni anno"]];
 export const nomeFreq = (f) => (FREQ.find((x) => x[0] === f) || FREQ[0])[1];
 
@@ -26,10 +26,10 @@ export function ModificaFissa({ ctx, aziende, x, onClose }) {
   const { d } = ctx;
   const pross = x.id ? prossima(d, x) : null;
   const dataIniziale = x.id ? pross?.data || x.prima_scadenza || "" : x.prima_scadenza || "";
-  const [f, setF] = useState({ categoria: "Affitto", frequenza: "mese", avviso_giorni: 10, nel_pareggio: !GIA_NEL_PERSONALE.includes(x.categoria), ...x, azienda_id: String(x.azienda_id || aziende[0]?.id || ""), importo: x.importo ?? "", quando: dataIniziale });
+  const [f, setF] = useState({ categoria: "Affitto", frequenza: "mese", avviso_giorni: 10, ...x, azienda_id: String(x.azienda_id || aziende[0]?.id || ""), importo: x.importo ?? "", quando: dataIniziale });
   const [lavoro, setLavoro] = useState(false);
   const set = (k) => (v) => setF((y) => ({ ...y, [k]: v }));
-  const setCat = (v) => { const c = chiediCategoria(v, f.categoria); setF((y) => ({ ...y, categoria: c, nel_pareggio: !GIA_NEL_PERSONALE.includes(c) })); };
+  const setCat = (v) => { const c = chiediCategoria(v, f.categoria); setF((y) => ({ ...y, categoria: c })); };
   const persone = (d.persone || []).filter((p) => (p.nome || "").trim() && p.nome !== "Soci").filter((p, i, a) => a.findIndex((q) => q.nome === p.nome) === i);
   const scegliPersona = (id) => {
     const p = persone.find((y) => String(y.id) === id); if (!p) return;
@@ -41,7 +41,7 @@ export function ModificaFissa({ ctx, aziende, x, onClose }) {
     if (!f.nome?.trim()) return alert("Scrivi il nome della spesa");
     if (!(n > 0)) return alert("Scrivi l'importo");
     if (!f.azienda_id) return alert("Scegli l'azienda");
-    const riga = { id: x.id, azienda_id: Number(f.azienda_id), nome: f.nome.trim(), categoria: f.categoria, importo: n, frequenza: f.frequenza, avviso_giorni: Number(f.avviso_giorni) || 10, fine: f.fine || null, nel_pareggio: !!f.nel_pareggio, note: f.note || null };
+    const riga = { id: x.id, azienda_id: Number(f.azienda_id), nome: f.nome.trim(), categoria: f.categoria, importo: n, frequenza: f.frequenza, avviso_giorni: Number(f.avviso_giorni) || 10, fine: f.fine || null, note: f.note || null };
     if (!x.id || f.quando !== dataIniziale) riga.prima_scadenza = f.quando || null;
     setLavoro(true);
     try { await salva("gs_costi_fissi", riga); await ctx.ricarica(); onClose(); } catch { setLavoro(false); }
@@ -69,10 +69,6 @@ export function ModificaFissa({ ctx, aziende, x, onClose }) {
         <div style={{ fontSize: 12.5, color: C.grey, lineHeight: 1.45, marginTop: -4 }}>{f.quando ? `Va da sola tra le scadenze il giorno ${Number(f.quando.slice(8))}, ${nomeFreq(f.frequenza).toLowerCase()}.` : "Metti la data del prossimo pagamento per vederla tra le scadenze."}</div>
         <Field label="Finisce il (facoltativo, per le rate)" type="date" value={f.fine} onChange={set("fine")} />
         <Field label="Note" value={f.note} onChange={set("note")} />
-        <label style={{ display: "flex", gap: 9, alignItems: "flex-start", fontSize: 13.5, lineHeight: 1.4 }}>
-          <input type="checkbox" checked={!!f.nel_pareggio} onChange={(e) => set("nel_pareggio")(e.target.checked)} style={{ accentColor: C.red, marginTop: 3 }} />
-          <span>Conta nel punto di pareggio{GIA_NEL_PERSONALE.includes(f.categoria) && <span style={{ color: C.grey }}> · lascia spento se la persona ha già il costo nell'organigramma, sennò si conta due volte</span>}</span>
-        </label>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>{x.id ? <Btn variant="link" onClick={via}>Elimina</Btn> : <span />}
           <div style={{ display: "flex", gap: 8 }}><Btn variant="soft" onClick={onClose}>Annulla</Btn><Btn onClick={ok} disabled={lavoro}>Salva</Btn></div></div>
       </div>
@@ -80,53 +76,60 @@ export function ModificaFissa({ ctx, aziende, x, onClose }) {
   );
 }
 
-export function SpeseFisse({ ctx, aziende, onApri }) {
+// Elenco unico: tutto quello che si vede qui è nel totale
+export function ElencoFisse({ ctx, voci, sospese = [], onApri }) {
   const { d, mobile } = ctx;
-  const ids = new Set(aziende.map((a) => a.id));
-  const lista = (d.costi_fissi || []).filter((x) => ids.has(x.azienda_id)).map((x) => ({ ...x, pross: prossima(d, x) }))
-    .sort((a, b) => Number(b.attivo) - Number(a.attivo) || (a.pross?.data || "9999").localeCompare(b.pross?.data || "9999") || a.nome.localeCompare(b.nome));
-  const totale = lista.filter((x) => x.attivo).reduce((t, x) => t + Number(x.importo_mensile || 0), 0);
-  // scadenze che Beatrice ha già messo a mano come ricorrenti: un tocco e diventano spese fisse
-  const daPortare = (d.scadenze || []).filter((s) => s.ripeti && !s.fatto && !s.costo_fisso_id && Number(s.importo) > 0 && ids.has(s.azienda_id) && ctx.puoScrivere(s.azienda_id)).sort((a, b) => a.data.localeCompare(b.data));
-  const indovina = (t) => /stipend/i.test(t) ? "Stipendi" : /f24|cassa edile|inps|inail/i.test(t) ? "Contributi e F24" : /affitt/i.test(t) ? "Affitto" : /polizz|assicur/i.test(t) ? "Assicurazioni" : /commercialist/i.test(t) ? "Commercialista e consulenti" : /rata/i.test(t) ? "Rate e finanziamenti" : "Altro";
-  const porta = (s) => { const categoria = indovina(s.titolo); onApri({ azienda_id: s.azienda_id, nome: s.titolo, categoria, importo: s.importo, frequenza: s.ripeti, prima_scadenza: s.data, avviso_giorni: s.avviso_giorni || 10 }); };
-  const sospendi = async (x) => { await salva("gs_costi_fissi", { id: x.id, attivo: !x.attivo }); ctx.ricarica(); };
+  const ordinate = [...voci].sort((a, b) => (CAT_FISSI.indexOf(a.categoria) + 99) % 99 - (CAT_FISSI.indexOf(b.categoria) + 99) % 99 || a.nome.localeCompare(b.nome));
   const riga = { display: "flex", alignItems: "center", gap: 12, padding: "12px 0", borderBottom: `1px solid ${C.line}` };
+  const apri = (v) => v.origine === "fissa" ? onApri(v.costo)
+    : v.origine === "scadenza" ? onApri({ azienda_id: v.azienda_id, nome: v.nome, categoria: v.categoria, importo: v.importo, frequenza: v.frequenza, prima_scadenza: v.prossima, avviso_giorni: v.scadenza.avviso_giorni || 10 })
+    : onApri({ azienda_id: v.azienda_id, nome: v.persona ? v.nome : "F24", categoria: v.categoria, importo: v.persona ? v.importo : undefined });
+  const sospendi = async (x) => { await salva("gs_costi_fissi", { id: x.id, attivo: !x.attivo }); ctx.ricarica(); };
+  const togli = async (v) => { if (!confirm(`Togliere "${v.nome}" dai costi fissi? La scadenza resta, ma non si ripete più.`)) return; await salva("gs_scadenze", { id: v.scadenza.id, ripeti: null }); ctx.ricarica(); };
+  const sotto = (v) => {
+    if (v.origine === "scadenza") return `dalle scadenze · ${dataIt(v.prossima)}`;
+    if (v.origine === "stima") return <span style={{ color: C.amber }}>stima dall'organigramma, da inserire</span>;
+    const p = prossima(d, v.costo);
+    return p ? `prossima ${dataIt(p.data)}` : <span style={{ color: C.amber }}>manca la data</span>;
+  };
   return (
     <>
-      <Card>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}><Label>Spese fisse</Label><div style={{ flex: 1 }} /><Btn small onClick={() => onApri({ azienda_id: aziende.find((a) => ctx.puoScrivere(a.id))?.id })}>+ Spesa fissa</Btn></div>
-        <div style={{ fontSize: 30, fontWeight: 500, letterSpacing: -0.8 }}>{euroC(totale)} <span style={{ fontSize: 14, color: C.grey, letterSpacing: 0 }}>al mese</span></div>
-        {lista.length === 0 && <Vuoto>Nessuna spesa fissa ancora. Aggiungi stipendi, affitti, assicurazioni: poi le scadenze arrivano da sole.</Vuoto>}
-        {lista.map((x) => {
-          const az = d.aziende.find((a) => a.id === x.azienda_id), puo = ctx.puoScrivere(x.azienda_id);
-          return (
-            <div key={x.id} style={{ ...riga, opacity: x.attivo ? 1 : 0.5 }}>
-              <LogoAz a={az} size={24} />
-              <button disabled={!puo} onClick={() => onApri(x)} style={{ flex: 1, minWidth: 0, border: "none", background: "none", padding: 0, textAlign: "left", color: C.text, cursor: puo ? "pointer" : "default" }}>
-                <div style={{ fontSize: 15, fontWeight: 550, lineHeight: 1.3 }}>{x.nome}</div>
-                <div style={{ fontSize: 12.5, color: C.grey, marginTop: 2 }}>{x.categoria || "Altro"} · {x.attivo ? (x.pross ? `prossima ${dataIt(x.pross.data)}` : <span style={{ color: C.amber }}>{x.fine && x.fine < oggi() ? "finita" : "manca la data"}</span>) : "sospesa"}</div>
-              </button>
-              <div style={{ textAlign: "right" }}><div style={{ fontSize: 15, fontWeight: 650, whiteSpace: "nowrap" }}>{euroC(x.importo)}</div><div style={{ fontSize: 11.5, color: C.grey, whiteSpace: "nowrap" }}>{nomeFreq(x.frequenza).toLowerCase()}</div></div>
-              {puo && !mobile && <Btn small variant="soft" onClick={() => sospendi(x)}>{x.attivo ? "Sospendi" : "Riattiva"}</Btn>}
-              {puo && mobile && !x.attivo && <Btn small variant="soft" onClick={() => sospendi(x)}>Riattiva</Btn>}
-            </div>
-          );
-        })}
-        {lista.length > 0 && <div style={{ fontSize: 12, color: C.grey, marginTop: 12 }}>Tocca una spesa per cambiarla: si aggiornano anche le scadenze non ancora pagate.</div>}
-      </Card>
-      {daPortare.length > 0 && (
-        <Card>
-          <Label>Già nelle scadenze, si ripetono</Label>
-          <div style={{ fontSize: 13, color: C.grey, margin: "6px 0 4px", lineHeight: 1.45 }}>Controlla e salva: diventano spese fisse e la scadenza che c'è già resta una sola.</div>
-          {daPortare.map((s) => (
-            <div key={s.id} style={riga}>
-              <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 14.5, fontWeight: 500 }}>{s.titolo}</div><div style={{ fontSize: 12.5, color: C.grey }}>{dataIt(s.data)} · {euroC(s.importo)}</div></div>
-              <Btn small variant="soft" onClick={() => porta(s)}>Rendi fissa</Btn>
-            </div>
-          ))}
-        </Card>
-      )}
+      {voci.length === 0 && <Vuoto>Nessuna spesa fissa ancora. Aggiungi stipendi, affitti, assicurazioni: poi le scadenze arrivano da sole.</Vuoto>}
+      {ordinate.map((v) => {
+        const az = d.aziende.find((a) => a.id === v.azienda_id), puo = ctx.puoScrivere(v.azienda_id);
+        return (
+          <div key={v.chiave} style={riga}>
+            <LogoAz a={az} size={24} />
+            <button disabled={!puo} onClick={() => apri(v)} style={{ flex: 1, minWidth: 0, border: "none", background: "none", padding: 0, textAlign: "left", color: C.text, cursor: puo ? "pointer" : "default" }}>
+              <div style={{ fontSize: 15, fontWeight: 550, lineHeight: 1.3 }}>{v.nome}</div>
+              <div style={{ fontSize: 12.5, color: C.grey, marginTop: 2 }}>{v.categoria} · {sotto(v)}</div>
+            </button>
+            <div style={{ textAlign: "right" }}><div style={{ fontSize: 15, fontWeight: 650, whiteSpace: "nowrap" }}>{euroC(v.importo)}</div><div style={{ fontSize: 11.5, color: C.grey, whiteSpace: "nowrap" }}>{nomeFreq(v.frequenza).toLowerCase()}{v.frequenza !== "mese" ? ` · ${euroC(v.mensile)}/mese` : ""}</div></div>
+            {puo && !mobile && v.origine === "fissa" && <Btn small variant="soft" onClick={() => sospendi(v.costo)}>Sospendi</Btn>}
+            {puo && v.origine === "scadenza" && <button title="Togli dai costi fissi" aria-label="Togli dai costi fissi" onClick={() => togli(v)} style={{ border: "none", background: "none", color: C.grey, padding: 4 }}>✕</button>}
+          </div>
+        );
+      })}
+      {sospese.map((x) => (
+        <div key={"x" + x.id} style={{ ...riga, opacity: 0.55 }}>
+          <button onClick={() => ctx.puoScrivere(x.azienda_id) && onApri(x)} style={{ flex: 1, border: "none", background: "none", padding: 0, textAlign: "left", color: C.text, fontSize: 14.5 }}>{x.nome} · sospesa, fuori dal totale</button>
+          <span style={{ fontSize: 14 }}>{euroC(x.importo)}</span>
+          {ctx.puoScrivere(x.azienda_id) && <Btn small variant="soft" onClick={() => sospendi(x)}>Riattiva</Btn>}
+        </div>
+      ))}
     </>
+  );
+}
+
+export function SpeseFisse({ ctx, aziende, onApri }) {
+  const ids = new Set(aziende.map((a) => a.id));
+  const voci = vociFisse(ctx.d, oggi()).filter((v) => ids.has(v.azienda_id));
+  return (
+    <Card>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}><Label>Totale spese fisse</Label><div style={{ flex: 1 }} /><Btn small onClick={() => onApri({ azienda_id: aziende.find((a) => ctx.puoScrivere(a.id))?.id })}>+ Spesa fissa</Btn></div>
+      <div style={{ fontSize: 30, fontWeight: 500, letterSpacing: -0.8 }}>{euroC(totaleMese(voci))} <span style={{ fontSize: 14, color: C.grey, letterSpacing: 0 }}>al mese</span></div>
+      <ElencoFisse ctx={ctx} voci={voci} sospese={(ctx.d.costi_fissi || []).filter((x) => ids.has(x.azienda_id) && !x.attivo)} onApri={onApri} />
+      {voci.length > 0 && <div style={{ fontSize: 12, color: C.grey, marginTop: 12 }}>Tocca una voce per cambiarla o confermarla.</div>}
+    </Card>
   );
 }

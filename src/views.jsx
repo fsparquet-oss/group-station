@@ -775,7 +775,7 @@ function Scadenze({ ctx, azienda, scrive }) {
   const [mod, setMod] = useState(null);
   const lista = tutteScadenze(d, azienda.id);
   const fatte = d.scadenze.filter((s) => s.azienda_id === azienda.id && s.fatto).slice(-5).reverse();
-  const fatto = async (s) => { await salva("gs_scadenze", { id: s.id, fatto: true }); await creaProssima(s); await ctx.ricarica(); };
+  const fatto = async (s) => { await salva("gs_scadenze", { id: s.id, fatto: true }); await creaProssima(s, d); await ctx.ricarica(); };
   const nomeTipo = (t) => (TIPI_SCADENZA.find((x) => x[0] === t) || [, "Altro"])[1];
   return (
     <>
@@ -813,7 +813,7 @@ export function ModificaScadenza({ ctx, azienda, s, onClose }) {
     if (!f.titolo || !f.data) return alert("Scrivi titolo e data");
     const importo = f.importo === "" || f.importo == null ? null : numero(f.importo);
     await salva("gs_scadenze", { id: f.id, azienda_id: azienda.id, titolo: f.titolo, tipo: f.tipo, data: f.data, avviso_giorni: Number(f.avviso_giorni) || 30, persona_id: f.persona_id ? Number(f.persona_id) : null, note: f.note || null, fatto: !!f.fatto, importo, ripeti: f.ripeti || null });
-    if (f.fatto && !s.fatto && f.ripeti && !rinnova) await creaProssima({ ...f, azienda_id: azienda.id, importo });
+    if (f.fatto && !s.fatto && f.ripeti && !rinnova) await creaProssima({ ...f, azienda_id: azienda.id, importo }, ctx.d);
     if (rinnova) { const n = new Date(f.data + "T12:00:00"); n.setFullYear(n.getFullYear() + 1);
       await salva("gs_scadenze", { azienda_id: azienda.id, titolo: f.titolo, tipo: f.tipo, data: n.toISOString().slice(0, 10), avviso_giorni: Number(f.avviso_giorni) || 30, persona_id: f.persona_id ? Number(f.persona_id) : null, note: f.note || null }); }
     await ctx.ricarica(); onClose();
