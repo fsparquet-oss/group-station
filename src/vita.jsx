@@ -1,13 +1,10 @@
 import React, { useState } from "react";
-import { supabase } from "./supabase";
 import { salva, elimina } from "./db";
 import { C, Btn, Card, Field, Modal, Dot, Vuoto, Label, Anello, Segment, vetro, euro, num, data, giorniA, numero } from "./ui";
-import { SceltaGiorno } from "./oggi";
 import { AnalisiSoldi, BachecaSpunti, SpeseFisse } from "./soldi";
 import { PianoBibbia } from "./bibbia";
-import { Rituale, PassoScomodo } from "./rituale";
-import { HabitTracker, MomentoGiorno } from "./tracker";
-import { Plancia } from "./plancia";
+import { Giornata, Ruota, CSS } from "./giornata";
+import { Quaderno } from "./quaderno";
 import { Salute } from "./salute";
 
 // La mia vita: abitudini di ogni giorno, buste di risparmio e obiettivi personali. Visibile solo a Fabio.
@@ -16,105 +13,21 @@ const fmtV = (v, u) => v == null ? "—" : u === "€" ? euro(v) : `${Number(v).
 const pct = (o) => o.valore_obiettivo ? Math.min(100, (Number(o.valore_attuale || 0) / Number(o.valore_obiettivo)) * 100) : 0;
 
 export function PaginaVita({ ctx }) {
-  const { d, giorno } = ctx;
+  const { d } = ctx;
   const abitudini = d.vita_abitudini.filter((a) => a.attivo !== false);
-  const val = (a) => d.vita_valori.find((v) => v.abitudine_id === a.id && v.giorno === giorno);
-  const fatta = (a) => a.tipo === "check" ? !!val(a)?.fatto : val(a)?.valore != null;
-  const fatte = abitudini.filter(fatta).length;
   const buste = d.vita_obiettivi.filter((o) => o.tipo === "soldi");
-  const altri = d.vita_obiettivi.filter((o) => o.tipo === "vita");
-  const messo = buste.reduce((s, o) => s + Number(o.valore_attuale || 0), 0);
-  const traguardo = buste.reduce((s, o) => s + Number(o.valore_obiettivo || 0), 0);
   const [modAb, setModAb] = useState(false);
-  const [tab, setTab] = useState("plancia");
+  const [tab, setTab] = useState("giornata");
   const [modOb, setModOb] = useState(null);
   const [versa, setVersa] = useState(null);
-  const [numEdit, setNumEdit] = useState(null);
-  const [testo, setTesto] = useState("");
-
-  // serie degli ultimi 7 giorni per la striscia
-  const giorni = Array.from({ length: 7 }, (_, i) => { const x = new Date(giorno + "T12:00:00"); x.setDate(x.getDate() - 6 + i); return x.toISOString().slice(0, 10); });
-  const percGiorno = (g) => abitudini.length ? abitudini.filter((a) => { const v = d.vita_valori.find((x) => x.abitudine_id === a.id && x.giorno === g); return a.tipo === "check" ? v?.fatto : v?.valore != null; }).length / abitudini.length * 100 : 0;
-
-  async function scrivi(a, campi) {
-    const v = val(a);
-    const { error } = v ? await supabase.from("gs_vita_valori").update(campi).eq("id", v.id) : await supabase.from("gs_vita_valori").insert({ abitudine_id: a.id, giorno, ...campi });
-    if (error) return alert("Non salvato: " + error.message);
-    ctx.ricarica();
-  }
-  const salvaNumero = async (a) => {
-    const t = testo.replace(",", ".").trim(); setNumEdit(null);
-    if (t === "") { if (val(a)) { await elimina("gs_vita_valori", val(a).id); ctx.ricarica(); } return; }
-    if (!isNaN(Number(t))) scrivi(a, { valore: Number(t) });
-  };
-  const perArea = [...new Set(abitudini.map((a) => a.area))];
 
   return (
-    <>
-      <div style={{ fontSize: 13.5, color: C.grey, marginTop: -12, marginBottom: 16 }}>Solo tu vedi questa pagina.</div>
-      {tab !== "plancia" && <div style={{ display: "grid", gridTemplateColumns: ctx.mobile ? "1fr" : "1.1fr 1fr", gap: 16 }}>
-        <div style={{ background: C.dark, color: "#fff", borderRadius: 24, padding: 20 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><div style={{ fontSize: 16, fontWeight: 500 }}>La mia giornata</div><span style={{ fontSize: 12, color: "rgba(255,255,255,.6)" }}>{giorniA(giorno) === 0 ? "oggi" : data(giorno)}</span></div>
-          <div style={{ display: "flex", alignItems: "center", gap: 14, marginTop: 16, flexWrap: "wrap" }}>
-            <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}><span style={{ fontSize: ctx.mobile ? 34 : 40, fontWeight: 500, letterSpacing: -1 }}>{fatte}/{abitudini.length}</span><span style={{ fontSize: 11.5, color: "rgba(255,255,255,.6)", lineHeight: 1.2 }}>abitudini<br />fatte</span></div>
-            <div style={{ width: 1, height: 34, background: "rgba(255,255,255,.2)" }} />
-            <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}><span style={{ fontSize: ctx.mobile ? 24 : 30, fontWeight: 500, letterSpacing: -1, whiteSpace: "nowrap" }}>{euro(messo)}</span><span style={{ fontSize: 11.5, color: "rgba(255,255,255,.6)", lineHeight: 1.2 }}>messi da parte<br />{traguardo ? `su ${euro(traguardo)}` : ""}</span></div>
-          </div>
-          <div style={{ display: "flex", gap: 6, marginTop: 18, alignItems: "flex-end", height: 46 }}>
-            {giorni.map((g) => { const p = percGiorno(g); return (
-              <div key={g} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
-                <div style={{ width: "100%", height: 30, background: "rgba(255,255,255,.1)", borderRadius: 6, display: "flex", alignItems: "flex-end", overflow: "hidden" }}><div style={{ width: "100%", height: `${p}%`, background: "#fff", borderRadius: 6 }} /></div>
-                <span style={{ fontSize: 10, color: g === giorno ? "#fff" : "rgba(255,255,255,.5)" }}>{new Date(g + "T12:00:00").toLocaleDateString("it-IT", { weekday: "narrow" }).toUpperCase()}</span>
-              </div>); })}
-          </div>
-        </div>
-        <div style={{ ...vetro, borderRadius: 24, padding: 20, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 14 }}>
-          <SceltaGiorno ctx={ctx} />
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <Btn onClick={() => setModAb(true)}>Modifica abitudini</Btn>
-            <Btn variant="ghost" onClick={() => setModOb({ tipo: "soldi", area: "Casa", unita: "€", valore_attuale: 0 })}>+ Busta</Btn>
-            <Btn variant="ghost" onClick={() => setModOb({ tipo: "vita", area: "Crescita", unita: "", valore_attuale: 0 })}>+ Obiettivo</Btn>
-          </div>
-        </div>
-      </div>}
+    <div className="vt">
+      <style>{CSS}</style>
+      <Segment items={[["giornata", "Giornata"], ["quaderno", "Quaderno"], ["obiettivi", "Obiettivi"], ["soldi", "Soldi"], ["salute", "Salute"], ["bibbia", "Bibbia"]]} value={tab} onChange={setTab} style={{ display: "inline-flex", marginTop: -8 }} />
 
-      <Segment items={[["plancia", "Plancia"], ["oggi", "Abitudini"], ["tracker", "Tracker"], ["salute", "Salute"], ["bibbia", "Bibbia in un anno"], ["soldi", "Soldi e buste"], ["fisse", "Spese fisse"], ["obiettivi", "Tutti gli obiettivi"]]} value={tab} onChange={setTab} style={{ display: "inline-flex", margin: tab === "plancia" ? "0 0 4px" : "22px 0 4px", maxWidth: "100%", overflowX: "auto" }} />
-
-      {tab === "plancia" && <Plancia ctx={ctx} abitudini={abitudini} />}
-
-      {tab === "oggi" && <>
-      <PassoScomodo ctx={ctx} />
-      {/* Abitudini del giorno, divise per area */}
-      <div style={{ fontSize: 18, fontWeight: 600, margin: "18px 2px 12px" }}>Abitudini di {giorniA(giorno) === 0 ? "oggi" : data(giorno)}</div>
-      <div style={{ display: "grid", gridTemplateColumns: ctx.mobile ? "1fr" : "repeat(3, 1fr)", gap: 12, alignItems: "start" }}>
-        {perArea.map((area) => (
-          <Card key={area} style={{ padding: 16 }}>
-            <Label style={{ marginBottom: 10 }}>{area}</Label>
-            {abitudini.filter((a) => a.area === area).map((a) => {
-              const v = val(a);
-              if (a.tipo === "numero") return (
-                <div key={a.id} onClick={() => { if (numEdit !== a.id) { setNumEdit(a.id); setTesto(v?.valore == null ? "" : String(v.valore)); } }} style={{ display: "flex", alignItems: "center", gap: 10, padding: "7px 0", cursor: "pointer" }}>
-                  <span style={{ flex: 1, fontSize: 14, color: v?.valore != null ? C.text : C.grey }}>{a.nome}</span>
-                  {numEdit === a.id ? <input autoFocus inputMode="decimal" value={testo} onChange={(e) => setTesto(e.target.value)} onBlur={() => salvaNumero(a)} onKeyDown={(e) => e.key === "Enter" && e.target.blur()} style={{ width: 70, border: "none", borderRadius: 8, background: C.soft, padding: "4px 8px", fontSize: 14, outline: `2px solid ${C.text}` }} />
-                    : <span style={{ fontSize: 14, fontWeight: 600, color: v?.valore == null ? C.grey : a.obiettivo != null && Number(v.valore) >= Number(a.obiettivo) ? C.text : C.slate }}>{v?.valore == null ? "+ scrivi" : `${num(v.valore)}${a.obiettivo ? ` / ${num(a.obiettivo)}` : ""} ${a.unita || ""}`}</span>}
-                </div>
-              );
-              const ok = !!v?.fatto;
-              return (
-                <div key={a.id} onClick={() => scrivi(a, { fatto: !ok })} style={{ display: "flex", alignItems: "center", gap: 10, padding: "7px 0", cursor: "pointer" }}>
-                  <span style={{ width: 18, height: 18, borderRadius: 5, flexShrink: 0, border: ok ? "none" : `1.5px solid ${C.line}`, background: ok ? C.text : "#fff", color: "#fff", fontSize: 11, display: "flex", alignItems: "center", justifyContent: "center" }}>{ok ? "✓" : ""}</span>
-                  <span style={{ fontSize: 14, color: ok ? C.text : C.grey }}>{a.nome}</span>
-                </div>
-              );
-            })}
-          </Card>
-        ))}
-        {perArea.length === 0 && <Card><Vuoto>Nessuna abitudine. Premi "Modifica abitudini".</Vuoto></Card>}
-      </div>
-      <div style={{ marginTop: 12 }}><MomentoGiorno ctx={ctx} /></div>
-      <Rituale ctx={ctx} abitudini={abitudini} />
-
-      </>}
+      {tab === "giornata" && <Giornata ctx={ctx} abitudini={abitudini} onAbitudini={() => setModAb(true)} />}
+      {tab === "quaderno" && <Quaderno ctx={ctx} abitudini={abitudini} />}
 
       {tab === "soldi" && <>
       <div style={{ height: 14 }} />
@@ -126,16 +39,13 @@ export function PaginaVita({ ctx }) {
       <div style={{ display: "grid", gridTemplateColumns: ctx.mobile ? "1fr" : "repeat(3, 1fr)", gap: 14 }}>
         {buste.map((o) => <SchedaObiettivo key={o.id} o={o} onApri={() => setModOb(o)} onVersa={() => setVersa(o)} />)}
       </div>
-
+      <div style={{ fontSize: 18, fontWeight: 600, margin: "26px 2px 12px" }}>Spese fisse</div>
+      <SpeseFisse ctx={ctx} />
       </>}
 
       {tab === "salute" && <Salute ctx={ctx} />}
 
-      {tab === "tracker" && <HabitTracker ctx={ctx} abitudini={abitudini} />}
-
       {tab === "bibbia" && <PianoBibbia ctx={ctx} />}
-
-      {tab === "fisse" && <><div style={{ height: 14 }} /><SpeseFisse ctx={ctx} /></>}
 
       {tab === "obiettivi" && <>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "18px 2px 4px", gap: 8, flexWrap: "wrap" }}>
@@ -151,12 +61,13 @@ export function PaginaVita({ ctx }) {
             </div>
           </div>
         ))}
+        <Ruota ctx={ctx} />
       </>}
 
       {modAb && <GestisciAbitudini ctx={ctx} onClose={() => setModAb(false)} />}
       {modOb && <ModificaObVita ctx={ctx} o={modOb} onClose={() => setModOb(null)} />}
       {versa && <Versa ctx={ctx} o={versa} onClose={() => setVersa(null)} />}
-    </>
+    </div>
   );
 }
 

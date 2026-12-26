@@ -44,7 +44,9 @@ function useDati(attivo) {
     setD(out);
   }, []);
   useEffect(() => { if (attivo) carica(); }, [attivo, carica]);
-  return [d, carica];
+  // cambia subito i dati sullo schermo, senza riscaricare tutto (usato da "La mia vita")
+  const aggiorna = useCallback((t, f) => setD((x) => ({ ...x, [t]: f(x[t] || []) })), []);
+  return [d, carica, aggiorna];
 }
 
 function Login() {
@@ -84,7 +86,7 @@ export default function App() {
     const { data } = supabase.auth.onAuthStateChange((_e, s) => setSessione(s));
     return () => data.subscription.unsubscribe();
   }, []);
-  const [d, ricarica] = useDati(!!sessione);
+  const [d, ricarica, aggiorna] = useDati(!!sessione);
   const [vista, setVista] = useState(() => { try { return JSON.parse(localStorage.getItem("gs_vista")) || { tipo: "home" }; } catch { return { tipo: "home" }; } });
   const vai = (v) => { setVista(v); try { localStorage.setItem("gs_vista", JSON.stringify(v)); } catch {} window.scrollTo(0, 0); };
   const mobile = useMobile();
@@ -116,7 +118,7 @@ export default function App() {
   const aziende = d.aziende;
   const visibili = aziende.filter((a) => admin || mieiAccessi.some((x) => x.azienda_id === a.id));
   const azienda = vista.tipo === "azienda" ? aziende.find((a) => a.id === vista.id) : null;
-  const ctx = { d, ricarica, admin, puoScrivere, email, vai, mobile, sett, setSett, giorno, setGiorno, vista };
+  const ctx = { d, ricarica, aggiorna, admin, puoScrivere, email, vai, mobile, sett, setSett, giorno, setGiorno, vista };
   const nome = (sessione.user.user_metadata?.full_name || sessione.user.user_metadata?.name || email.split("@")[0]).split(" ")[0];
   const nomeBello = nome.charAt(0).toUpperCase() + nome.slice(1);
   const scadVicine = scadenzeVicine(d);
