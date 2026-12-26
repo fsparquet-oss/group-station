@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./supabase";
 import { C, Btn, Field, Modal, oggi } from "./ui";
 import { PassoScomodo } from "./rituale";
-import { GG, CAT, categoria, senzaEmoji, ds, piu, lunediDi, mezzogiorno, minuti, orario, durata, nuovoId, pad, leggiRiga, linkGoogle, quanto, rigaGiorno, salvaGiorno, salvaAbitudine, salvaImpostazioni } from "./vitadati";
+import { Gioco, missioniDi, salvaLivello, CSS_GIOCO } from "./gioco";
+import { GG, CAT, categoria, senzaEmoji, ds, piu, lunediDi, mezzogiorno, minuti, orario, durata, nuovoId, pad, leggiRiga, linkGoogle, rigaGiorno, salvaGiorno, salvaImpostazioni } from "./vitadati";
 
 // La giornata (26 dic. 2026): una linea del tempo come l'app Structured, con Google Calendar, cose da fare e abitudini da spuntare.
 export const CSS = `
@@ -117,13 +118,18 @@ export function Giornata({ ctx, abitudini, onAbitudini }) {
     .sort((a, b) => a.da - b.da || a.a - b.a), [cal.eventi, R.piano, R.cal_fatti, giorno]);
   const liberi = piano.filter((p) => !p.t);
 
-  const val = (a, g = giorno) => d.vita_valori.find((v) => v.abitudine_id === a.id && v.giorno === g);
-  const fatta = (a, g = giorno) => quanto(a, val(a, g)) >= 1;
-  const tot = voci.length + liberi.length + abitudini.length;
-  const fatte = voci.filter((v) => v.d).length + liberi.filter((v) => v.d).length + abitudini.filter((a) => fatta(a)).length;
+  const missioni = missioniDi(abitudini, evGiorno);
+  const val = (m) => d.vita_valori.find((v) => v.abitudine_id === m.a.id && v.giorno === giorno);
+  const tot = missioni.length, fatte = missioni.filter((m) => { const v = val(m); return v && (v.fatto || v.livello || v.valore != null); }).length;
 
-  const spunta = (v) => v.cal ? salvaGiorno(ctx, giorno, { cal_fatti: { ...calFatti, [v.id]: !v.d } })
-    : salvaGiorno(ctx, giorno, { piano: piano.map((p) => p.id === v.id ? { ...p, d: !p.d } : p) });
+  // missione e impegno del calendario sono la stessa cosa: segnarne uno segna l'altro
+  const segna = (m, l) => { salvaLivello(ctx, m.a, giorno, l); if (m.ev) salvaGiorno(ctx, giorno, { cal_fatti: { ...calFatti, [m.ev.id]: l > 0 } }); };
+  const spunta = (v) => {
+    const m = v.cal && giorno <= T && missioni.find((x) => x.ev?.id === v.id);
+    if (m) return segna(m, v.d ? 0 : 2);
+    return v.cal ? salvaGiorno(ctx, giorno, { cal_fatti: { ...calFatti, [v.id]: !v.d } })
+      : salvaGiorno(ctx, giorno, { piano: piano.map((p) => p.id === v.id ? { ...p, d: !p.d } : p) });
+  };
   function metti(voce, giorni) {
     giorni.forEach((g) => salvaGiorno(ctx, g, { piano: [...(rigaGiorno(ctx, g).piano || []), { id: nuovoId(), d: false, ...voce }] }));
   }
@@ -171,12 +177,14 @@ export function Giornata({ ctx, abitudini, onAbitudini }) {
 
   return (
     <div className="due" style={{ marginTop: 14 }}>
+      <style>{CSS_GIOCO}</style>
+      <Gioco ctx={ctx} missioni={missioni} giorno={giorno} setGiorno={setGiorno} T={T} adesso={adesso} pronto={cal.stato === "ok" && cal.mese === giorno.slice(0, 7)} segna={segna} avvisa={(t) => setAvviso({ t })} />
       <div className="col">
         <section className="foglio">
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <button onClick={() => setMese(!mese)} aria-expanded={mese} style={{ flex: 1, border: 0, background: "none", textAlign: "left", padding: 0 }}>
               <div style={{ fontSize: 27, fontWeight: 700, letterSpacing: -.8, lineHeight: 1.1 }}>{nG.getDate()} {nG.toLocaleDateString("it-IT", { month: "long" })} <span style={{ color: "var(--red)" }}>{nG.getFullYear()}</span> <span style={{ fontSize: 14, color: "var(--mut)" }}>{mese ? "▴" : "▾"}</span></div>
-              <div className="mut" style={{ marginTop: 4 }}>{tot ? fatte === tot ? "Tutto fatto. Giornata chiusa." : `${fatte} di ${tot} cose fatte` : "Giornata libera"}</div>
+              <div className="mut" style={{ marginTop: 4 }}>{voci.length ? `${voci.filter((v) => v.d).length} di ${voci.length} impegni fatti` : "Nessun impegno con orario"}</div>
             </button>
             <AnelloG p={tot ? fatte / tot : 0} />
           </div>
@@ -236,16 +244,11 @@ export function Giornata({ ctx, abitudini, onAbitudini }) {
 
       <div className="col">
         <section className="foglio">
-          <h2 className="tit">Abitudini<button className="link" onClick={onAbitudini}>Modifica</button></h2>
-          {abitudini.map((a) => <Abitudine key={a.id} a={a} v={val(a)} ok={fatta(a)} serie={(() => { let n = 0, g = fatta(a, T) ? T : piu(T, -1); while (fatta(a, g) && n < 400) { n++; g = piu(g, -1); } return n; })()} scrivi={(campi) => salvaAbitudine(ctx, a, giorno, campi)} />)}
-          {!abitudini.length && <p className="mut">Nessuna abitudine. Premi Modifica per aggiungerne una.</p>}
-        </section>
-
-        <section className="foglio">
           <h2 className="tit">Com’è andata?<small>finisce nel quaderno</small></h2>
           <Riga valore={R.momento || ""} chiave={giorno} salva={(t) => salvaGiorno(ctx, giorno, { momento: t || null })} />
           <Scelta titolo="Umore" v={R.umore} voci={[[1, "Giù"], [2, "Così così"], [3, "Bene"]]} icona on={(n) => salvaGiorno(ctx, giorno, { umore: n })} />
           <Scelta titolo="Stress" v={R.stress} voci={[[1, "Poco"], [2, "Medio"], [3, "Tanto"]]} on={(n) => salvaGiorno(ctx, giorno, { stress: n })} />
+          <button className="link" style={{ marginTop: 10 }} onClick={onAbitudini}>Modifica le missioni</button>
         </section>
 
         <section className="foglio">
@@ -288,18 +291,6 @@ function SvuotaTesta({ iniziale, salva, smista }) {
   return <div style={{ marginTop: 10 }}>
     <textarea className="in" rows={4} value={t} onChange={(e) => setT(e.target.value)} onBlur={() => salva(t)} placeholder={"Un pensiero per riga\nchiamare il commercialista domani 10\ncomprare fiori"} aria-label="Svuota la testa" />
     <div style={{ display: "flex", justifyContent: "flex-end", gap: 14, alignItems: "center", marginTop: 8 }}><button className="link" onClick={() => setApri(false)}>Chiudi</button><Btn onClick={() => { const r = t.split("\n").map((s) => s.trim()).filter(Boolean); if (!r.length) return; smista(r); setT(""); salva(""); setApri(false); }}>Metti in ordine</Btn></div>
-  </div>;
-}
-
-function Abitudine({ a, v, ok, serie, scrivi }) {
-  const [t, setT] = useState(v?.valore ?? "");
-  useEffect(() => setT(v?.valore ?? ""), [v?.valore, v?.giorno]);
-  const nome = a.nome.replace(/\s*\(.*\)$/, "");
-  const invia = () => { const s = String(t).replace(",", ".").trim(); if (s === String(v?.valore ?? "")) return; if (s === "") scrivi({ valore: null }); else if (!isNaN(Number(s))) scrivi({ valore: Number(s) }); else setT(v?.valore ?? ""); };
-  return <div className={"riga" + (ok ? " fatto" : "")}>
-    <div className="testo" style={{ flex: 1 }}><b style={{ fontSize: 15.5 }}>{nome}</b>{serie > 1 && <span>{serie} giorni di fila</span>}</div>
-    {a.tipo === "numero" && <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13 }} className="mut"><input className="in" inputMode="decimal" value={t} onChange={(e) => setT(e.target.value)} onBlur={invia} onKeyDown={(e) => e.key === "Enter" && e.target.blur()} placeholder="0" aria-label={`${nome}, ${a.unita || "numero"}`} style={{ width: 62, padding: "8px 6px", textAlign: "center" }} />{a.obiettivo ? `/ ${Number(a.obiettivo)} ` : ""}{a.unita || ""}</label>}
-    <Spunta on={ok} colore="#151515" nome={nome} onClick={() => a.tipo === "check" ? scrivi({ fatto: !v?.fatto }) : scrivi({ valore: ok ? null : Number(a.obiettivo || 1) })} />
   </div>;
 }
 

@@ -166,27 +166,32 @@ function GestisciAbitudini({ ctx, onClose }) {
   const lista = ctx.d.vita_abitudini;
   const [nuova, setNuova] = useState({ area: "Vita con Dio", tipo: "check", nome: "", unita: "", obiettivo: "" });
   const togli = async (a) => { if (!confirm(`Togliere "${a.nome}"?`)) return; await elimina("gs_vita_abitudini", a.id); await ctx.ricarica(); };
+  const cambia = async (a, k, v) => { if ((a[k] || "") === v) return; await salva("gs_vita_abitudini", { id: a.id, [k]: v || null }); await ctx.ricarica(); };
+  const campoMis = { width: "100%", minWidth: 0, border: "none", borderRadius: 10, background: "#fff", padding: "9px 10px", fontSize: 16 };
   const aggiungi = async () => {
     if (!nuova.nome.trim()) return;
-    await salva("gs_vita_abitudini", { area: nuova.area, tipo: nuova.tipo, nome: nuova.nome.trim(), unita: nuova.tipo === "numero" ? nuova.unita || null : null, obiettivo: nuova.tipo === "numero" && nuova.obiettivo !== "" ? Number(nuova.obiettivo) : null, ordine: lista.length + 1 });
-    setNuova((x) => ({ ...x, nome: "", unita: "", obiettivo: "" })); await ctx.ricarica();
+    await salva("gs_vita_abitudini", { area: nuova.area, tipo: nuova.tipo, nome: nuova.nome.trim(), minimo: nuova.minimo?.trim() || null, unita: nuova.tipo === "numero" ? nuova.unita || null : null, obiettivo: nuova.tipo === "numero" && nuova.obiettivo !== "" ? Number(nuova.obiettivo) : null, ordine: lista.length + 1 });
+    setNuova((x) => ({ ...x, nome: "", minimo: "", unita: "", obiettivo: "" })); await ctx.ricarica();
   };
   return (
-    <Modal title="Le mie abitudini di ogni giorno" onClose={onClose} wide>
-      <div style={{ display: "grid", gap: 6 }}>
+    <Modal title="Le mie missioni" onClose={onClose} wide>
+      <div style={{ display: "grid", gap: 8 }}>
         {lista.map((a) => (
-          <div key={a.id} style={{ display: "flex", alignItems: "center", gap: 10, background: C.soft, borderRadius: 12, padding: "9px 12px" }}>
-            <span style={{ fontSize: 11, color: C.grey, width: 90, flexShrink: 0 }}>{a.area}</span>
-            <span style={{ flex: 1, fontSize: 14 }}>{a.nome}{a.tipo === "numero" ? ` (numero${a.obiettivo ? `, obiettivo ${a.obiettivo} ${a.unita || ""}` : ""})` : ""}</span>
-            <Btn variant="link" small onClick={() => togli(a)}>Togli</Btn>
+          <div key={a.id} style={{ background: C.soft, borderRadius: 16, padding: "10px 14px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}><span style={{ flex: 1, fontSize: 15, fontWeight: 600 }}>{a.nome}</span><Btn variant="link" small onClick={() => togli(a)}>Togli</Btn></div>
+            <div style={{ display: "grid", gridTemplateColumns: "96px 1fr", gap: 8, marginTop: 6 }}>
+              <input type="time" defaultValue={a.ora || ""} aria-label={`Ora di ${a.nome}`} onBlur={(e) => cambia(a, "ora", e.target.value)} style={campoMis} />
+              <input defaultValue={a.minimo || ""} placeholder="Versione minima" aria-label={`Versione minima di ${a.nome}`} onBlur={(e) => cambia(a, "minimo", e.target.value.trim())} style={campoMis} />
+            </div>
           </div>
         ))}
       </div>
       <Label style={{ margin: "18px 0 8px" }}>Aggiungi</Label>
-      <div style={{ display: "grid", gridTemplateColumns: ctx.mobile ? "1fr" : nuova.tipo === "numero" ? "1fr 1fr 2fr 1fr 1fr" : "1fr 1fr 3fr", gap: 8, alignItems: "end" }}>
+      <div style={{ display: "grid", gridTemplateColumns: ctx.mobile ? "1fr" : "1fr 1fr", gap: 8, alignItems: "end" }}>
         <Field label="Area" value={nuova.area} onChange={(v) => setNuova((x) => ({ ...x, area: v }))} options={AREE.map((a) => ({ value: a, label: a }))} />
         <Field label="Tipo" value={nuova.tipo} onChange={(v) => setNuova((x) => ({ ...x, tipo: v }))} options={[{ value: "check", label: "Spunta" }, { value: "numero", label: "Numero" }]} />
         <Field label="Cosa" value={nuova.nome} onChange={(v) => setNuova((x) => ({ ...x, nome: v }))} placeholder="Es. Parlato di Dio con qualcuno" />
+        <Field label="Versione minima" value={nuova.minimo} onChange={(v) => setNuova((x) => ({ ...x, minimo: v }))} placeholder="Es. 5 minuti" />
         {nuova.tipo === "numero" && <Field label="Unità" value={nuova.unita} onChange={(v) => setNuova((x) => ({ ...x, unita: v }))} placeholder="min, pagine…" />}
         {nuova.tipo === "numero" && <Field label="Obiettivo" type="number" value={nuova.obiettivo} onChange={(v) => setNuova((x) => ({ ...x, obiettivo: v }))} />}
       </div>

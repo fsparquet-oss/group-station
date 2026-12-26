@@ -3,9 +3,10 @@ import "@fontsource/patrick-hand/latin-ext-400.css";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { oggi } from "./ui";
 import { Faccia } from "./giornata";
+import { partita, salvaLivello } from "./gioco";
 import { AnnoPuntini } from "./tracker";
 import { Rituale } from "./rituale";
-import { GG, pad, piu, mezzogiorno, quanto, rigaGiorno, salvaGiorno, salvaAbitudine } from "./vitadati";
+import { GG, pad, piu, mezzogiorno, quanto, rigaGiorno, salvaGiorno } from "./vitadati";
 
 // Il quaderno del mese (26 dic. 2026, dal diario a quadretti mandato da Fabio): a sinistra una riga al giorno,
 // a destra le crocette delle abitudini e le linee di stress, umore e pagine. Ogni riga è un quadretto.
@@ -31,9 +32,9 @@ export function Quaderno({ ctx, abitudini }) {
   const T = oggi(), mese = giorno.slice(0, 7), [y, m] = mese.split("-").map(Number);
   const nG = new Date(y, m, 0).getDate(), giorni = Array.from({ length: nG }, (_, i) => `${mese}-${pad(i + 1)}`);
   const sposta = (n) => { const x = new Date(y, m - 1 + n, 1, 12), k = `${x.getFullYear()}-${pad(x.getMonth() + 1)}`; setGiorno(k === T.slice(0, 7) ? T : k + "-01"); };
-  const box = useRef(null), [q, setQ] = useState(20);
+  const box = useRef(null), [q, setQ] = useState(20), qs = mobile ? 21 : q; // sul telefono le due pagine sono una sotto l'altra
   const nA = abitudini.length, largo = G_INIZIO + nA + 9; // stress 2 + umore 2 + pagine 3 + margini
-  useLayoutEffect(() => { const f = () => box.current && setQ(Math.max(18, Math.min(25, Math.floor(box.current.clientWidth / largo * 10) / 10))); f(); const o = new ResizeObserver(f); o.observe(box.current); return () => o.disconnect(); }, [largo]);
+  useLayoutEffect(() => { const f = () => box.current && setQ(Math.max(16.5, Math.min(25, Math.floor(box.current.clientWidth / largo * 10) / 10))); f(); const o = new ResizeObserver(f); o.observe(box.current); return () => o.disconnect(); }, [largo]);
 
   const mappa = new Map(); d.vita_valori.forEach((v) => mappa.set(v.abitudine_id + "|" + v.giorno, v));
   const val = (a, g) => mappa.get(a.id + "|" + g);
@@ -47,22 +48,21 @@ export function Quaderno({ ctx, abitudini }) {
   const scritti = righe.filter((r) => r.momento).length;
 
   // anno a puntini
-  const perc = (g) => nA ? abitudini.reduce((s, a) => s + quanto(a, val(a, g)), 0) / nA : 0;
-  const colore = (g) => { const p = g > T ? -1 : perc(g); return p < 0 ? "rgba(0,0,0,.035)" : p >= .999 ? "#8c0b0f" : p > 0 ? "rgba(140,11,15,.32)" : "rgba(0,0,0,.09)"; };
-  let fila = 0; for (let g = perc(T) >= .8 ? T : piu(T, -1); perc(g) >= .8 && fila < 400; g = piu(g, -1)) fila++;
+  const P = partita(d, T);
+  const colore = (g) => { const x = P.g.get(g); return g > T ? "rgba(0,0,0,.035)" : !x ? "rgba(0,0,0,.09)" : x.e === 2 ? "#8c0b0f" : x.e ? "#d9a566" : x.fatte ? "rgba(140,11,15,.22)" : "rgba(0,0,0,.09)"; };
   const [anno, setAnno] = useState(y); useEffect(() => setAnno(y), [y]);
   const [altro, setAltro] = useState(false);
 
   return <>
     <style>{CSS}</style>
     <div className="qd">
-      <section className="pg sx" style={{ "--q": q + "px" }}>
-        <div className="testa" style={{ padding: `${q * .8}px ${q}px 0`, position: "relative" }}>
+      <section className="pg sx" style={{ "--q": qs + "px" }}>
+        <div className="testa" style={{ padding: `${qs * .8}px ${qs}px 0`, position: "relative" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
             <h2 style={{ margin: 0, fontWeight: 400, fontSize: mobile ? 38 : 44, lineHeight: .95, textTransform: "uppercase", letterSpacing: 1 }}>{new Date(y, m - 1, 1).toLocaleDateString("it-IT", { month: "long" })}<br />{y}</h2>
             <div style={{ display: "flex" }}><button onClick={() => sposta(-1)} aria-label="Mese prima" style={{ width: 44, height: 44, fontSize: 30 }}>‹</button><button onClick={() => sposta(1)} aria-label="Mese dopo" style={{ width: 44, height: 44, fontSize: 30 }}>›</button></div>
           </div>
-          <div style={{ position: "absolute", left: q, right: q, bottom: 4, fontSize: 17, borderBottom: "1.500px solid #23211f", paddingBottom: 2, display: "flex", justifyContent: "space-between" }}><span>Momenti da ricordare</span><span>{scritti ? `${scritti} su ${nG}` : ""}</span></div>
+          <div style={{ position: "absolute", left: qs, right: qs, bottom: 4, fontSize: 17, borderBottom: "1.500px solid #23211f", paddingBottom: 2, display: "flex", justifyContent: "space-between" }}><span>Momenti da ricordare</span><span>{scritti ? `${scritti} su ${nG}` : ""}</span></div>
         </div>
         {giorni.map((g, i) => <Momento key={g} g={g} n={i + 1} oggi={g === T} futuro={g > T} testo={righe[i].momento || ""} salva={(t) => salvaGiorno(ctx, g, { momento: t || null })} />)}
       </section>
@@ -82,7 +82,7 @@ export function Quaderno({ ctx, abitudini }) {
             {giorni.map((g, i) => <div key={g} className={"r" + (g === T ? " oggi" : "")}>
               <button className="n" style={{ width: q, height: q }} onClick={() => setGiorno(g)} aria-label={`Vai al ${i + 1}`}>{i + 1}</button>
               {abitudini.map((a) => { const v = quanto(a, val(a, g)); return <button key={a.id} className="c" disabled={g > T} aria-pressed={v >= 1} aria-label={`${a.nome}, giorno ${i + 1}`} style={{ opacity: 1 }}
-                onClick={() => salvaAbitudine(ctx, a, g, a.tipo === "check" ? { fatto: !(v >= 1) } : { valore: v >= 1 ? null : Number(a.obiettivo || 1) })}>{v > 0 && <Croce piena={v >= 1} seme={i * 7 + a.id} s={q * .66} />}</button>; })}
+                onClick={() => salvaLivello(ctx, a, g, v >= 1 ? 0 : 2)}>{v > 0 && <Croce piena={v >= 1} seme={i * 7 + a.id} s={q * .66} />}</button>; })}
               {["stress", "umore"].map((k, j) => <span key={k} style={{ position: "absolute", left: ((j ? xU : xS) - .5) * q, width: q * 3, display: "flex", zIndex: 1 }}>{[1, 2, 3].map((n) => <button key={n} className="c" disabled={g > T} style={{ opacity: 1 }} aria-label={`${k} ${n}, giorno ${i + 1}`} onClick={() => salvaGiorno(ctx, g, { [k]: righe[i][k] === n ? null : n })} />)}</span>)}
             </div>)}
             <svg width={largo * q} height={nG * q} style={{ position: "absolute", left: 0, top: 0, pointerEvents: "none" }} aria-hidden>
@@ -90,12 +90,12 @@ export function Quaderno({ ctx, abitudini }) {
               {linea(px.stress)}{linea(px.umore)}{linea(px.pagine)}
             </svg>
           </div>
-          <div className="r" style={{ borderTop: "1.500px solid #23211f", fontSize: 15, color: "#8c0b0f" }}><span style={{ width: q }} />{abitudini.map((a) => <span key={a.id} className="c">{giorni.filter((g) => quanto(a, val(a, g)) >= 1).length}</span>)}</div>
+          <div className="r" style={{ borderTop: "1.500px solid #23211f", fontSize: 15, color: "#8c0b0f" }}><span style={{ width: q }} />{abitudini.map((a) => <span key={a.id} className="c">{giorni.filter((g) => quanto(a, val(a, g)) > 0).length}</span>)}</div>
         </div>
       </section>
     </div>
-    <p className="mut" style={{ margin: "10px 4px 16px" }}>Tocca un quadretto per mettere o togliere la crocetta. Quello che segni in Giornata arriva qui da solo.</p>
-    <AnnoPuntini anno={anno} setAnno={setAnno} colore={colore} fila={fila} giorno={giorno} onGiorno={setGiorno} />
+    <p className="mut" style={{ margin: "10px 4px 16px" }}>Croce: fatta intera. Una barra sola: il minimo. Quello che segni in Giornata arriva qui da solo.</p>
+    <AnnoPuntini anno={anno} setAnno={setAnno} colore={colore} fila={P.serie} giorno={giorno} onGiorno={setGiorno} />
     <button className="link" style={{ marginTop: 10, minHeight: 44 }} onClick={() => setAltro(!altro)}>{altro ? "Nascondi serie e andamento" : "Vedi serie e andamento"}</button>
     {altro && <Rituale ctx={ctx} abitudini={abitudini} />}
   </>;

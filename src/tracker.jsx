@@ -4,7 +4,6 @@ import { C, Card, data } from "./ui";
 // Anno a puntini delle abitudini (sta nel Quaderno).
 const ds = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const MESI = ["Gen", "Feb", "Mar", "Apr", "Mag", "Giu", "Lug", "Ago", "Set", "Ott", "Nov", "Dic"];
-const ROSSO_CHIARO = "rgba(140,11,15,.32)", VUOTO = "rgba(0,0,0,.09)";
 
 export function AnnoPuntini({ anno, setAnno, colore, fila, onGiorno, giorno }) {
   // colonne = settimane (lunedì → domenica), come un calendario visto di lato
@@ -27,7 +26,7 @@ export function AnnoPuntini({ anno, setAnno, colore, fila, onGiorno, giorno }) {
           <span style={{ fontSize: 26, fontWeight: 500, letterSpacing: -0.6 }}>{anno}</span>
           <button style={bt} onClick={() => setAnno(anno + 1)} aria-label="Anno successivo">›</button>
         </div>
-        <div style={{ fontSize: 13, color: C.grey }}><span style={{ color: C.red, fontWeight: 600, fontSize: 18 }}>{fila}</span> {fila === 1 ? "giorno" : "giorni"} di fila</div>
+        <div style={{ fontSize: 13, color: C.grey }}><span style={{ color: C.red, fontWeight: 600, fontSize: 18 }}>{fila}</span> {fila === 1 ? "giornata vinta" : "giornate vinte"} di fila</div>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: `repeat(${settimane.length}, 1fr)`, gap: 2 }}>
         {etichette.map((e, i) => <span key={"e" + i} style={{ fontSize: 9, color: C.grey, whiteSpace: "nowrap", overflow: "visible", height: 12 }}>{e}</span>)}
@@ -39,7 +38,7 @@ export function AnnoPuntini({ anno, setAnno, colore, fila, onGiorno, giorno }) {
         }))}
       </div>
       <div style={{ display: "flex", gap: 14, marginTop: 12, fontSize: 11.5, color: C.grey, flexWrap: "wrap" }}>
-        {[[C.red, "tutto fatto"], [ROSSO_CHIARO, "in parte"], [VUOTO, "niente"]].map(([c, t]) => <span key={t} style={{ display: "flex", alignItems: "center", gap: 5 }}><span style={{ width: 8, height: 8, borderRadius: "50%", background: c }} />{t}</span>)}
+        {[[C.red, "giornata perfetta"], ["#d9a566", "vinta"], ["rgba(140,11,15,.22)", "in parte"], ["rgba(0,0,0,.09)", "niente"]].map(([c, t]) => <span key={t} style={{ display: "flex", alignItems: "center", gap: 5 }}><span style={{ width: 8, height: 8, borderRadius: "50%", background: c }} />{t}</span>)}
       </div>
     </Card>
   );

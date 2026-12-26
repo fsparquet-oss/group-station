@@ -68,6 +68,7 @@ export const senzaEmoji = (x) => x.replace(/^[\p{Extended_Pictographic}\uFE0F\u2
 // Un'abitudine è fatta se spuntata, o se il numero arriva all'obiettivo (senza obiettivo basta scriverlo). 0..1
 export function quanto(a, v) {
   if (!v) return 0;
+  if (v.livello) return v.livello === 2 ? 1 : .5; // 1 = versione minima, 2 = intera
   if (a.tipo === "check") return v.fatto ? 1 : 0;
   if (v.valore == null) return 0;
   return a.obiettivo ? Math.min(1, Number(v.valore) / Number(a.obiettivo)) : 1;
