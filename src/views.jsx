@@ -2,7 +2,8 @@ import React, { useMemo, useState } from "react";
 import { supabase } from "./supabase";
 import { salva, elimina } from "./db";
 import { OggiGruppo, ControlliAzienda, SceltaGiorno, ObiettiviNumerici, AlberoOrg } from "./oggi";
-import { OrgPillole, PercorsoObiettivi } from "./infografica";
+import { PercorsoObiettivi } from "./infografica";
+import { OrgReparti, OrgAziende, RiepilogoOrg } from "./organigramma";
 import { creaProssima } from "./cassa";
 import { LogoAz, C, Btn, Card, Field, Modal, Chip, Dot, Vuoto, griglia, Label, Tile, Segment, Fab, euro, num, data, oggi, giorniA, settimanaScorsa, spostaSettimana, nomeSettimana, esitoKpi, coloreEsito, etichetta, euroC, numero } from "./ui";
 
@@ -205,32 +206,27 @@ export function OrgPerAzienda({ ctx, aziende }) {
   const [aperta, setAperta] = useState(null);
   const az = aziende.find((a) => a.id === scelta);
   const pers = az ? d.persone.filter((p) => p.azienda_id === az.id) : [];
-  const vuote = pers.filter((p) => !p.nome).length;
   return (
     <>
       <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 4, marginBottom: 14 }}>
         {aziende.map((a) => <button key={a.id} onClick={() => setScelta(a.id)} style={{ border: "none", borderRadius: 999, padding: "9px 15px", fontSize: 14, whiteSpace: "nowrap", display: "flex", alignItems: "center", gap: 8, background: scelta === a.id ? C.text : C.card, color: scelta === a.id ? "#fff" : C.text }}><LogoAz a={a} size={20} />{a.nome}</button>)}
         <button onClick={() => setScelta("gruppo")} style={{ border: "none", borderRadius: 999, padding: "9px 15px", fontSize: 14, whiteSpace: "nowrap", background: scelta === "gruppo" ? C.text : C.card, color: scelta === "gruppo" ? "#fff" : C.slate }}>Tutto il gruppo</button>
       </div>
-      <PianoStacco ctx={ctx} aziende={aziende} />
-      {scelta === "gruppo" || !az ? <OrgGruppo ctx={ctx} aziende={aziende} /> : <>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10, marginBottom: 12 }}>
-          <Tile n={1} label="Ruoli" value={pers.length} />
-          <Tile n={2} label="Coperti" value={pers.length - vuote} />
-          <Tile n={3} label="Da coprire" value={vuote} bg={vuote ? C.red : C.card} />
-        </div>
-        <OrgPillole pers={pers} colore={az.colore === "#111619" ? C.slate : az.colore} onApri={setAperta} />
+      {scelta === "gruppo" || !az ? <OrgGruppo ctx={ctx} aziende={aziende} onAzienda={(a) => setScelta(a.id)} /> : <>
+        <RiepilogoOrg a={az} titolo={az.nome} pers={pers} />
+        <OrgReparti key={az.id} pers={pers} onApri={setAperta} />
         {aperta && <SchedaPersona ctx={ctx} azienda={az} scrive={ctx.puoScrivere(az.id)} p={aperta} onClose={() => setAperta(null)} />}
       </>}
+      <div style={{ height: 14 }} />
+      <PianoStacco ctx={ctx} aziende={aziende} />
     </>
   );
 }
 
-// Un unico diagramma con tutto il gruppo: in alto soci e CEO, sotto una colonna per ogni azienda con il suo albero
-function OrgGruppo({ ctx, aziende }) {
+// Tutto il gruppo: in alto soci e CEO, sotto una scheda per ogni azienda (si tocca per aprire il suo organigramma)
+function OrgGruppo({ ctx, aziende, onAzienda }) {
   const { d } = ctx;
   const [aperta, setAperta] = useState(null);
-  const L = C.line;
   const dir = aziende.find((a) => /direzione/i.test(a.nome));
   const persDir = dir ? d.persone.filter((p) => p.azienda_id === dir.id) : [];
   const capo = persDir.find((p) => /presidente|ceo/i.test(p.ruolo)) || persDir.find((p) => !p.responsabile_id);
@@ -241,68 +237,10 @@ function OrgGruppo({ ctx, aziende }) {
     ...aziende.filter((x) => x !== dir).map((a) => ({ a, titolo: a.nome, pers: d.persone.filter((p) => p.azienda_id === a.id) })),
   ];
   const tutte = d.persone.filter((p) => aziende.some((a) => a.id === p.azienda_id));
-  const vuote = tutte.filter((p) => !p.nome).length;
-  const Box = ({ p, grande }) => (
-    <div onClick={() => setAperta(p)} style={{ display: "flex", alignItems: "center", gap: 8, background: p.nome ? C.card : "#fdf6f6", border: p.nome ? `1px solid ${L}` : `1.5px dashed ${C.red}`, borderRadius: 12, padding: grande ? "10px 14px" : "7px 9px", cursor: "pointer", minWidth: 0, width: grande ? 210 : "100%" }}>
-      <div style={{ width: grande ? 30 : 24, height: grande ? 30 : 24, borderRadius: "50%", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 600, fontSize: 11, background: p.nome ? C.slate : "#fff", color: p.nome ? "#fff" : C.red, border: p.nome ? "none" : `1.5px dashed ${C.red}` }}>{p.nome ? p.nome[0].toUpperCase() : "+"}</div>
-      <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: grande ? 14 : 12.5, fontWeight: 650, lineHeight: 1.2, color: p.nome ? C.text : C.red }}>{p.nome || "Da coprire"}</div>
-        <div style={{ fontSize: grande ? 12 : 11, color: C.slate, lineHeight: 1.25, marginTop: 1 }}>{p.ruolo}</div>
-      </div>
-    </div>
-  );
-  const Ramo = ({ p, pers }) => {
-    const sotto = pers.filter((x) => x.responsabile_id === p.id);
-    return (
-      <div>
-        <Box p={p} />
-        {sotto.length > 0 && (
-          <div style={{ marginLeft: 11, paddingLeft: 12, borderLeft: `2px solid ${L}`, display: "grid", gap: 6, paddingTop: 6 }}>
-            {sotto.map((f) => <div key={f.id} style={{ position: "relative" }}><div style={{ position: "absolute", left: -12, top: 18, width: 12, height: 2, background: L }} /><Ramo p={f} pers={pers} /></div>)}
-          </div>
-        )}
-      </div>
-    );
-  };
-  const Colonna = ({ c }) => {
-    const ids = new Set(c.pers.map((p) => p.id));
-    const radici = c.pers.filter((p) => !p.responsabile_id || !ids.has(p.responsabile_id));
-    const vu = c.pers.filter((p) => !p.nome).length;
-    return (
-      <div style={{ width: 194, flexShrink: 0 }}>
-        <div onClick={() => ctx.vai({ tipo: "azienda", id: c.a.id, tab: "organigramma" })} style={{ background: C.text, color: "#fff", borderRadius: 14, padding: "10px 12px", cursor: "pointer", marginBottom: 8 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 7 }}><LogoAz a={c.a} size={22} /><b style={{ fontSize: 14.5 }}>{c.titolo}</b></div>
-          <div style={{ fontSize: 11, color: "rgba(255,255,255,.6)", marginTop: 3 }}>{c.pers.length} ruoli · {vu} da coprire</div>
-        </div>
-        <div style={{ display: "grid", gap: 6 }}>{radici.map((p) => <Ramo key={p.id} p={p} pers={c.pers} />)}</div>
-      </div>
-    );
-  };
   return (
     <>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10, marginBottom: 12 }}>
-        <Tile label="Ruoli nel gruppo" value={tutte.length} />
-        <Tile label="Coperti" value={tutte.length - vuote} />
-        <Tile label="Da coprire" value={vuote} bg={vuote ? C.red : C.card} />
-      </div>
-      <div style={{ fontSize: 13, color: C.grey, marginBottom: 8 }}>Tocca un'azienda per aprirla, una persona per la sua scheda. Rosso tratteggiato = ruolo da coprire.{ctx.mobile ? " Scorri di lato per vedere tutte le aziende." : ""}</div>
-      <div style={{ background: C.card, borderRadius: 22, padding: 14, overflowX: "auto" }}>
-        <div style={{ width: "max-content", minWidth: "100%" }}>
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
-            {cima.map((p, i) => <React.Fragment key={p.id}>{i > 0 && <div style={{ width: 2, height: 14, background: L }} />}<Box p={p} grande /></React.Fragment>)}
-            <div style={{ width: 2, height: 16, background: L }} />
-          </div>
-          <div style={{ display: "flex", gap: 12, justifyContent: "center" }}>
-            {colonne.map((c, i) => (
-              <div key={c.a.id} style={{ position: "relative", paddingTop: 16 }}>
-                <div style={{ position: "absolute", top: 0, height: 2, background: L, left: i === 0 ? "50%" : -6, right: i === colonne.length - 1 ? "50%" : -6 }} />
-                <div style={{ position: "absolute", top: 0, left: "50%", width: 2, height: 16, background: L }} />
-                <Colonna c={c} />
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
+      <RiepilogoOrg titolo="Tutto il gruppo" pers={tutte} />
+      <OrgAziende cima={cima} colonne={colonne} onApri={setAperta} onAzienda={onAzienda} />
       {aperta && <SchedaPersona ctx={ctx} azienda={d.aziende.find((a) => a.id === aperta.azienda_id)} scrive={ctx.puoScrivere(aperta.azienda_id)} p={aperta} onClose={() => setAperta(null)} />}
     </>
   );
@@ -523,12 +461,11 @@ function ModificaKpi({ ctx, k, azienda, onClose }) {
 function Organigramma({ ctx, azienda, scrive }) {
   const { d } = ctx;
   const [vista, setVista] = useState("org");
-  const [zoom, setZoom] = useState(ctx.mobile ? 0.75 : "adatta");
   const [aperta, setAperta] = useState(null);
   const pers = d.persone.filter((p) => p.azienda_id === azienda.id);
   const ids = new Set(pers.map((p) => p.id));
   const figli = (id) => pers.filter((p) => id === null ? !p.responsabile_id || !ids.has(p.responsabile_id) : p.responsabile_id === id);
-  const vuote = pers.filter((p) => !p.nome), coperti = pers.length - vuote.length;
+  const vuote = pers.filter((p) => !p.nome);
   const costo = pers.filter((p) => p.nome).reduce((s, p) => s + (Number(p.costo_mensile) || 0), 0);
   const costoVuote = vuote.reduce((s, p) => s + (Number(p.costo_mensile) || 0), 0);
   const kpiDi = (p) => d.kpi.filter((k) => k.persona_id === p.id);
@@ -551,12 +488,7 @@ function Organigramma({ ctx, azienda, scrive }) {
   );
   return (
     <>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
-        <Tile label="Ruoli" value={pers.length} />
-        <Tile label="Coperti" value={coperti} />
-        <Tile label="Da coprire" value={vuote.length} bg={vuote.length ? C.red : C.card} onClick={() => setVista("vuote")} />
-      </div>
-      <div style={{ height: 6, background: C.line, borderRadius: 9, margin: "14px 0 10px", overflow: "hidden" }}><div style={{ width: (pers.length ? (coperti / pers.length) * 100 : 0) + "%", height: "100%", background: C.red, borderRadius: 9 }} /></div>
+      <RiepilogoOrg a={azienda} titolo="Organigramma" pers={pers} onVuote={() => setVista("vuote")} />
       <div style={{ fontSize: 14, color: C.slate, marginBottom: 14 }}>Costo del personale in organigramma: <b style={{ color: C.text }}>{euro(costo)}/mese</b>{costoVuote ? ` · ruoli da coprire: ${euro(costoVuote)}/mese` : ""}</div>
       <Segment items={[["org", "Organigramma"], ["lista", "Elenco"], ["vuote", `Da coprire (${vuote.length})`]]} value={vista} onChange={setVista} accent={C.red} style={{ display: "inline-flex", marginBottom: 14 }} />
       {vista === "vuote" ? (
@@ -565,12 +497,7 @@ function Organigramma({ ctx, azienda, scrive }) {
       ) : vista === "lista" ? (
         <div style={{ display: "grid", gap: 10 }}>{pers.length === 0 ? <Card><Vuoto>Organigramma vuoto.</Vuoto></Card> : figli(null).map((p) => <Ramo key={p.id} p={p} liv={0} />)}</div>
       ) : (
-        <>
-          <div style={{ display: "flex", gap: 6, justifyContent: "flex-end", marginBottom: 8 }}>
-            {[["adatta", "Tutto"], [0.75, "75%"], [1, "100%"]].map(([z, l]) => <Btn key={z} small variant={zoom === z ? "dark" : "ghost"} onClick={() => setZoom(z)}>{l}</Btn>)}
-          </div>
-          <OrgPillole pers={pers} colore={azienda.colore === "#111619" ? C.slate : azienda.colore} onApri={setAperta} zoom={zoom} />
-        </>
+        <OrgReparti pers={pers} onApri={setAperta} />
       )}
       {scrive && <Fab onClick={() => setAperta({ azienda_id: azienda.id, ruolo: "", responsabile_id: null })}>+ Ruolo</Fab>}
       {aperta && <SchedaPersona ctx={ctx} azienda={azienda} scrive={scrive} p={aperta} onClose={() => setAperta(null)} />}
