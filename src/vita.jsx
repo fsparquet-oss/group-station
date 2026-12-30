@@ -167,7 +167,7 @@ function GestisciAbitudini({ ctx, onClose }) {
     setNuova((x) => ({ ...x, nome: "", minimo: "", unita: "", obiettivo: "" })); await ctx.ricarica();
   };
   return (
-    <Modal title="Le mie missioni" onClose={onClose} wide>
+    <Modal title="Le mie abitudini" onClose={onClose} wide>
       <div style={{ display: "grid", gap: 8 }}>
         {lista.map((a) => (
           <div key={a.id} style={{ background: C.soft, borderRadius: 16, padding: "10px 14px" }}>

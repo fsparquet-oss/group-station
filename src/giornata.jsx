@@ -1,9 +1,9 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { supabase } from "./supabase";
 import { C, Btn, Field, Modal, oggi } from "./ui";
 import { PassoScomodo } from "./rituale";
-import { Gioco, missioniDi, salvaLivello, CSS_GIOCO } from "./gioco";
-import { GG, CAT, categoria, senzaEmoji, ds, piu, lunediDi, mezzogiorno, minuti, orario, durata, nuovoId, pad, leggiRiga, linkGoogle, rigaGiorno, salvaGiorno, salvaImpostazioni } from "./vitadati";
+import { Gioco, missioniDi, salvaLivello, indice, livello, CSS_GIOCO } from "./gioco";
+import { GG, CAT, TINTA, categoria, senzaEmoji, ds, piu, lunediDi, mezzogiorno, minuti, orario, durata, nuovoId, pad, leggiRiga, linkGoogle, rigaGiorno, salvaGiorno, salvaImpostazioni } from "./vitadati";
 
 // La giornata (26 dic. 2026): una linea del tempo come l'app Structured, con Google Calendar, cose da fare e abitudini da spuntare.
 export const CSS = `
@@ -24,18 +24,37 @@ export const CSS = `
 .vt .g b{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:17px;font-weight:600;color:var(--ink)}
 .vt .g.t b{color:var(--red)}.vt .g.on b{background:var(--ink);color:var(--su)}.vt .g.t.on b{background:var(--rosso);color:#fff}
 .vt .g.fuori{opacity:.35}
-.vt .pt{display:flex;gap:3px;height:5px}.vt .pt i{width:5px;height:5px;border-radius:50%}
+.vt .pt{display:flex;height:16px;justify-content:center}.vt .pt i{width:16px;height:16px;border-radius:50%;display:grid;place-items:center;color:#1b1b1e;flex:none}.vt .pt i+i{margin-left:-5px}
 .vt .fr{width:44px;height:44px;border-radius:50%;border:0;background:var(--soft);font-size:20px;line-height:1}
-.vt .linea{position:relative;display:grid;grid-template-columns:44px 48px minmax(0,1fr) 44px;column-gap:10px;align-items:center}
-.vt .ora{font-size:12.5px;color:var(--mut);text-align:right;font-variant-numeric:tabular-nums}
-.vt .pill{position:relative;width:48px;border-radius:24px;display:grid;place-items:center;overflow:hidden;color:#fff;z-index:1;border:0;padding:0}
-.vt .vuoto{position:relative;display:grid;grid-template-columns:44px 48px minmax(0,1fr);column-gap:10px;align-items:center;min-height:38px}
-.vt .vuoto::before{content:"";justify-self:center;grid-column:2;height:100%;min-height:38px;border-left:2px dashed var(--line)}
+.vt .linea{display:grid;grid-template-columns:60px minmax(0,1fr) 44px;column-gap:16px;align-items:center}
+.vt .pill{position:relative;width:60px;border-radius:30px;display:grid;place-items:center;overflow:hidden;color:#1b1b1e;border:0;padding:0}
+.vt .pill .tempo{position:absolute;left:0;right:0;top:0;background:rgba(0,0,0,.2)}
+.vt .filo{display:grid;grid-template-columns:60px minmax(0,1fr) 44px;column-gap:16px;align-items:center}
+.vt .filo i{justify-self:center;width:3px;height:100%;min-height:22px}
+.vt .filo .piu{width:44px;height:44px;border:0;background:none;font-size:20px;color:var(--mut)}
+.vt .modo{display:flex;gap:4px;background:var(--soft);border-radius:999px;padding:4px;margin-top:14px}
+.vt .modo button{flex:1;border:0;background:none;border-radius:999px;min-height:38px;font-size:14px;font-weight:600;color:var(--mut)}
+.vt .modo button[aria-pressed=true]{background:var(--ink);color:var(--su)}
+.vt .ore{position:relative;font-variant-numeric:tabular-nums}
+.vt .ore>*{position:absolute}
+.vt .ore .h{left:16px;width:40px;text-align:right;font-size:12px;color:var(--mut);transform:translateY(-50%)}
+.vt .ore .tr{left:76px;right:0;border-top:1.5px dotted var(--line)}
+.vt .ore .asse{left:64px;width:3px;border-radius:3px}
+.vt .ore .tipo{left:0;width:14px;display:grid;place-items:center;overflow:hidden}
+.vt .ore .tipo span{writing-mode:vertical-rl;transform:rotate(180deg);font-size:11px;font-weight:700;letter-spacing:.6px;white-space:nowrap}
+.vt .ore .sch{left:80px;right:0;background:var(--soft);border-radius:16px;display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:4px;align-items:center;padding:0 12px 0 4px;overflow:hidden}
+.vt .ore .sch .testo{padding:3px 0;align-self:stretch}.vt .ore .sch .testo b{font-size:16px}
+.vt .ore .sch .una{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.18}.vt .ore .sch .testo span{line-height:1.2;display:block;margin-top:2px}
+.vt .ore .lib{left:80px;right:0;border:0;background:none;display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--mut);padding:0 14px 0 4px}
+.vt .ore .lib i{font-style:normal;font-size:19px}
+.vt .ore .ades{left:59.5px;width:12px;height:12px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 3px var(--carta);transform:translateY(-50%);z-index:2}
+.vt .ore .adh{right:8px;transform:translateY(-50%);background:var(--rosso);color:#fff;border-radius:9px;font-size:12px;font-weight:650;padding:3px 7px;z-index:2;pointer-events:none}
 .vt .testo{border:0;background:none;text-align:left;padding:8px 0}
-.vt .testo b{display:block;font-size:16.5px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}.vt .testo span{font-size:13px;color:var(--mut)}
-.vt .fatto b{text-decoration:line-through;text-decoration-thickness:1.5px;color:var(--mut);font-weight:500}
+.vt .testo b{display:block;font-size:18px;font-weight:550;line-height:1.25;overflow-wrap:anywhere}.vt .testo span{font-size:13px;color:var(--mut)}
+.vt .fatto b{text-decoration:line-through;text-decoration-thickness:1.5px;color:var(--mut)}
 .vt .ck{width:44px;height:44px;border:0;background:none;padding:0;display:grid;place-items:center}
-.vt .ck i{width:27px;height:27px;border-radius:50%;border:2.5px solid var(--c,var(--grey));display:grid;place-items:center;transition:background .15s}
+.vt .ck i{width:28px;height:28px;border-radius:50%;border:2.5px solid var(--c,var(--grey));display:grid;place-items:center;transition:background .15s}
+:root[data-tema=chiaro] .vt .ck i{border-color:var(--c2,var(--grey))}:root[data-tema=chiaro] .vt .ck.on i{border-color:var(--c)}.vt .ck:disabled{opacity:.35}
 .vt .ck.on i{background:var(--c,var(--ink))}.vt .ck.on svg{animation:vtck .28s cubic-bezier(.3,1.6,.6,1)}
 @keyframes vtck{from{transform:scale(.2)}to{transform:none}}
 @media(prefers-reduced-motion:reduce){.vt *{animation:none!important;transition:none!important}}
@@ -60,11 +79,15 @@ const DIS = {
   famiglia: <path d="M12 20s-7-4.400-7-10a4 4 0 0 1 7-2.600A4 4 0 0 1 19 10c0 5.600-7 10-7 10z" />, viaggio: <path d="M20.500 3.500L3.500 10l6.500 3.500L13.500 20z M10 13.500l4-4" />,
   riposo: <path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z" />, altro: <><circle cx="12" cy="12" r="8" /><path d="M12 8v4.500l3 1.500" /></>,
 };
+DIS.sveglia = <><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4" /></>;
+DIS.soldi = <><path d="M4 8a2 2 0 0 1 2-2h11v3" /><rect x="4" y="8" width="16" height="11" rx="2.500" /><path d="M16 13.500h.01" /></>;
+DIS.cena = <path d="M7 4v5a2 2 0 0 0 4 0V4M9 11v9M16 20v-6h-2V8c0-2.500 1-4 2-4z" />;
+const icona = (x, cat) => /sveglia/i.test(x) ? "sveglia" : /buste|soldi|risparmi|banca/i.test(x) ? "soldi" : /cena|pranzo|colazione/i.test(x) ? "cena" : cat;
 const Ico = ({ k, s = 22 }) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ position: "relative" }} aria-hidden>{DIS[k] || DIS.altro}</svg>;
 
-export function Spunta({ on, colore, onClick, nome }) {
-  return <button className={"ck" + (on ? " on" : "")} style={{ "--c": colore }} onClick={onClick} aria-pressed={!!on} aria-label={`${on ? "Fatto" : "Segna fatto"}: ${nome}`}>
-    <i>{on && <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="#fff" strokeWidth="2.600" strokeLinecap="round" strokeLinejoin="round"><path d="M3 8.500l3.500 3.500L13 4.500" /></svg>}</i></button>;
+export function Spunta({ on, cat, onClick, nome, disabled }) {
+  return <button className={"ck" + (on ? " on" : "")} style={{ "--c": TINTA[cat] || TINTA.altro, "--c2": (CAT[cat] || CAT.altro).c }} onClick={onClick} disabled={disabled} aria-pressed={!!on} aria-label={`${on ? "Fatto" : "Segna fatto"}: ${nome}`}>
+    <i>{on && <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#1b1b1e" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M3.5 8.8l3 3L12.500 4.500" /></svg>}</i></button>;
 }
 export const Faccia = ({ v, s = 22 }) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><circle cx="12" cy="12" r="9" /><path d="M9 9.500v.6M15 9.500v.6" /><path d={v === 1 ? "M8.500 16.200c1.800-2.200 5.200-2.200 7 0" : v === 2 ? "M8.500 15h7" : "M8.500 14.200c1.800 2.400 5.200 2.400 7 0"} /></svg>;
 
@@ -106,27 +129,31 @@ export function Giornata({ ctx, abitudini, onAbitudini }) {
   const calFatti = R.cal_fatti || {};
   const [mese, setMese] = useState(false);
   const [apri, setApri] = useState(null);
+  const [modo, setModo] = useState(() => { try { return localStorage.getItem("gs_giornata") || "capsule"; } catch { return "capsule"; } });
+  const cambiaModo = (m) => { setModo(m); try { localStorage.setItem("gs_giornata", m); } catch { /* resta per questa volta */ } };
   const [avviso, setAvviso] = useState(null);
   useEffect(() => { if (!avviso) return; const t = setTimeout(() => setAvviso(null), 5000); return () => clearTimeout(t); }, [avviso]);
 
   const evGiorno = cal.eventi.filter((e) => e.k === giorno);
   const tutto = evGiorno.filter((e) => e.t === "tutto il giorno");
-  const voci = useMemo(() => evGiorno.filter((e) => e.t !== "tutto il giorno").map((e) => {
+  const missioni = missioniDi(abitudini, evGiorno), valori = indice(d);
+  const rigaV = (m) => valori.get(m.a.id + "|" + giorno);
+  const fattaM = (m) => livello(m.a, rigaV(m)) > 0;
+  // una fila sola: impegni del calendario, cose scritte qui e abitudini
+  const voci = evGiorno.filter((e) => e.t !== "tutto il giorno").map((e) => {
     const da = minuti(e.t); let a = e.fine ? minuti(e.fine) : da + 30; if (a < da) a = 1440;
-    return { id: e.id, cal: true, x: senzaEmoji(e.x), da, a, d: !!calFatti[e.id], cat: categoria(e.x), luogo: e.luogo, note: e.note };
+    const m = missioni.find((x) => x.ev?.id === e.id);
+    return { id: e.id, cal: true, m, x: senzaEmoji(e.x), da, a, d: m && giorno <= T && giorno > "2026-12-26" ? fattaM(m) : !!calFatti[e.id], cat: categoria(e.x), luogo: e.luogo, note: e.note };
   }).concat(piano.filter((p) => p.t).map((p) => ({ ...p, da: minuti(p.t), a: Math.min(1440, minuti(p.t) + (p.dur || 30)), cat: p.cat || categoria(p.x) })))
-    .sort((a, b) => a.da - b.da || a.a - b.a), [cal.eventi, R.piano, R.cal_fatti, giorno]);
-  const liberi = piano.filter((p) => !p.t);
-
-  const missioni = missioniDi(abitudini, evGiorno);
-  const val = (m) => d.vita_valori.find((v) => v.abitudine_id === m.a.id && v.giorno === giorno);
-  const tot = missioni.length, fatte = missioni.filter((m) => { const v = val(m); return v && (v.fatto || v.livello || v.valore != null); }).length;
+    .concat(missioni.filter((m) => !m.ev && m.a.ora).map((m) => ({ id: "m" + m.a.id, m, x: m.nome, da: m.da, a: m.da, d: fattaM(m), cat: categoria(m.nome) })))
+    .sort((a, b) => a.da - b.da || a.a - b.a);
+  const liberi = piano.filter((p) => !p.t).concat(missioni.filter((m) => !m.ev && !m.a.ora).map((m) => ({ id: "m" + m.a.id, m, x: m.nome, d: fattaM(m) })));
+  const tot = voci.length + liberi.length, fatte = voci.concat(liberi).filter((v) => v.d).length;
 
   // missione e impegno del calendario sono la stessa cosa: segnarne uno segna l'altro
   const segna = (m, l) => { salvaLivello(ctx, m.a, giorno, l); if (m.ev) salvaGiorno(ctx, giorno, { cal_fatti: { ...calFatti, [m.ev.id]: l > 0 } }); };
   const spunta = (v) => {
-    const m = v.cal && giorno <= T && missioni.find((x) => x.ev?.id === v.id);
-    if (m) return segna(m, v.d ? 0 : 2);
+    if (v.m && giorno <= T) return segna(v.m, v.d ? 0 : 2);
     return v.cal ? salvaGiorno(ctx, giorno, { cal_fatti: { ...calFatti, [v.id]: !v.d } })
       : salvaGiorno(ctx, giorno, { piano: piano.map((p) => p.id === v.id ? { ...p, d: !p.d } : p) });
   };
@@ -164,11 +191,11 @@ export function Giornata({ ctx, abitudini, onAbitudini }) {
   const nuovaAlle = (m) => setApri({ nuova: true, id: nuovoId(), x: "", t: orario(m), dur: 30, d: false });
   const puntini = (g) => {
     const cats = cal.eventi.filter((e) => e.k === g).map((e) => categoria(e.x)).concat((rigaGiorno(ctx, g).piano || []).map((p) => p.cat || categoria(p.x)));
-    return [...new Set(cats)].slice(0, 4);
+    return [...new Set(cats)].slice(0, 3);
   };
   const Giorno = ({ g, corto, fuori }) => (
     <button className={`g${g === T ? " t" : ""}${g === giorno ? " on" : ""}${fuori ? " fuori" : ""}`} onClick={() => setGiorno(g)} aria-current={g === giorno ? "date" : undefined} aria-label={mezzogiorno(g).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}>
-      {!corto && <span>{GG[mezzogiorno(g).getDay()]}</span>}<b>{Number(g.slice(8))}</b><span className="pt">{puntini(g).map((c) => <i key={c} style={{ background: CAT[c].c }} />)}</span>
+      {!corto && <span>{GG[mezzogiorno(g).getDay()]}</span>}<b>{Number(g.slice(8))}</b><span className="pt">{puntini(g).map((c) => <i key={c} style={{ background: TINTA[c] }}><Ico k={c} s={11} /></i>)}</span>
     </button>);
   const primo = giorno.slice(0, 8) + "01", inizioM = lunediDi(primo);
   const spostaMese = (n) => { const x = mezzogiorno(primo); x.setMonth(x.getMonth() + n); setGiorno(ds(x)); };
@@ -178,13 +205,12 @@ export function Giornata({ ctx, abitudini, onAbitudini }) {
   return (
     <div className="due" style={{ marginTop: 14 }}>
       <style>{CSS_GIOCO}</style>
-      <Gioco ctx={ctx} missioni={missioni} giorno={giorno} setGiorno={setGiorno} T={T} adesso={adesso} pronto={cal.stato === "ok" && cal.mese === giorno.slice(0, 7)} segna={segna} avvisa={(t) => setAvviso({ t })} />
       <div className="col">
         <section className="foglio">
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <button onClick={() => setMese(!mese)} aria-expanded={mese} style={{ flex: 1, border: 0, background: "none", textAlign: "left", padding: 0 }}>
               <div style={{ fontSize: 27, fontWeight: 700, letterSpacing: -.8, lineHeight: 1.1 }}>{nG.getDate()} {nG.toLocaleDateString("it-IT", { month: "long" })} <span style={{ color: "var(--red)" }}>{nG.getFullYear()}</span> <span style={{ fontSize: 14, color: "var(--mut)" }}>{mese ? "▴" : "▾"}</span></div>
-              <div className="mut" style={{ marginTop: 4 }}>{voci.length ? `${voci.filter((v) => v.d).length} di ${voci.length} impegni fatti` : "Nessun impegno con orario"}</div>
+              <div className="mut" style={{ marginTop: 4 }}>{tot ? `${fatte} di ${tot} ${tot === 1 ? "fatta" : "fatte"}` : "Niente in programma"}</div>
             </button>
             <AnelloG p={tot ? fatte / tot : 0} />
           </div>
@@ -201,23 +227,22 @@ export function Giornata({ ctx, abitudini, onAbitudini }) {
 
           {tutto.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 14 }}>{tutto.map((e) => { const c = CAT[categoria(e.x)].c; return <span key={e.id} style={{ background: c + "22", borderRadius: 12, padding: "8px 12px", fontSize: 14, fontWeight: 550 }}>{e.x}</span>; })}</div>}
 
-          <div style={{ marginTop: 18 }}>
-            {voci.map((v, i) => {
-              const c = CAT[v.cat]?.c || CAT.altro.c, prec = voci.slice(0, i).reduce((m, x) => Math.max(m, x.a), 0);
-              const buco = i ? v.da - prec : 0, dur = v.a - v.da, h = Math.min(132, 48 + Math.max(0, dur - 30) * .45);
-              const inCorso = giorno === T && ora >= v.da && ora < v.a, p = inCorso ? (ora - v.da) / dur : 0;
-              const passato = giorno < T || (giorno === T && ora >= v.a);
+          <div className="modo" role="group" aria-label="Come vedere la giornata">{[["capsule", "Capsule"], ["ore", "Ore"]].map(([k, n]) => <button key={k} aria-pressed={modo === k} onClick={() => cambiaModo(k)}>{n}</button>)}</div>
+          <div style={{ marginTop: 16 }}>
+            {modo === "ore" ? <Ore voci={voci} ora={giorno === T ? ora : null} futuro={giorno > T} onApri={setApri} onSpunta={spunta} onPiu={nuovaAlle} /> : voci.map((v, i) => {
+              const c = TINTA[v.cat] || TINTA.altro, prec = voci.slice(0, i).reduce((m, x) => Math.max(m, x.a), 0);
+              const buco = i ? v.da - prec : 0, dur = v.a - v.da, h = Math.min(190, 60 + Math.max(0, dur - 15) * .8);
+              const inCorso = giorno === T && ora >= v.da && ora < v.a;
               return (
                 <React.Fragment key={(v.cal ? "c" : "p") + v.id}>
-                  {i > 0 && (buco >= 10 ? <Vuoto min={buco} da={prec} adesso={giorno === T && ora >= prec && ora < v.da ? v.da - ora : null} onPiu={nuovaAlle} /> : <div style={{ height: 8 }} />)}
+                  {i > 0 && <Filo da={TINTA[voci[i - 1].cat] || TINTA.altro} a={c} min={buco} dalle={prec} adesso={giorno === T && ora >= prec && ora < v.da ? v.da - ora : null} onPiu={nuovaAlle} />}
                   <div className={"linea" + (v.d ? " fatto" : "")}>
-                    <span className="ora" style={inCorso ? { color: "var(--red)", fontWeight: 700 } : null}>{orario(v.da)}</span>
-                    <button className="pill" tabIndex={-1} aria-hidden onClick={() => setApri(v)} style={{ height: h, background: v.d || !passato ? c : c + "99", opacity: v.d ? .45 : 1 }}>
-                      {inCorso && <span style={{ position: "absolute", left: 0, right: 0, top: 0, height: p * 100 + "%", background: "rgba(0,0,0,.24)" }} />}<Ico k={v.cat} />
+                    <button className="pill" tabIndex={-1} aria-hidden onClick={() => setApri(v)} style={{ alignSelf: "stretch", minHeight: h, background: c }}>
+                      {inCorso && <span className="tempo" style={{ height: (ora - v.da) / dur * 100 + "%" }} />}<Ico k={icona(v.x, v.cat)} s={26} />
                     </button>
-                    <button className="testo" onClick={() => setApri(v)}><b>{v.x}</b>
-                      <span>{orario(v.da)}–{orario(v.a)} · {inCorso ? <strong style={{ color: "var(--red)", fontWeight: 600 }}>ancora {durata(v.a - ora)}</strong> : durata(dur)}{i > 0 && buco < 0 ? " · in contemporanea" : ""}</span></button>
-                    <Spunta on={v.d} colore={c} nome={v.x} onClick={() => spunta(v)} />
+                    <button className="testo" onClick={() => setApri(v)}>
+                      <span>{dur ? `${orario(v.da)} - ${orario(v.a)} (${durata(dur)})` : orario(v.da)}{inCorso ? <strong style={{ color: "var(--red)", fontWeight: 600 }}> · ancora {durata(v.a - ora)}</strong> : i > 0 && buco < 0 && dur ? " · in contemporanea" : ""}</span><b>{v.x}</b></button>
+                    <Spunta on={v.d} cat={v.cat} nome={v.x} disabled={!!v.m && giorno > T} onClick={() => spunta(v)} />
                   </div>
                 </React.Fragment>);
             })}
@@ -235,7 +260,7 @@ export function Giornata({ ctx, abitudini, onAbitudini }) {
         <section className="foglio">
           <h2 className="tit">Da fare, senza orario<small>{liberi.length ? `${liberi.filter((v) => v.d).length} di ${liberi.length}` : ""}</small></h2>
           {rimaste.length > 0 && <div style={{ background: C.soft, borderRadius: 16, padding: "10px 14px", marginBottom: 6, display: "flex", gap: 10, alignItems: "center", justifyContent: "space-between" }}><span style={{ fontSize: 14 }}>{rimaste.length === 1 ? <>Ieri è rimasto: <b>{rimaste[0].x}</b></> : <>Ieri sono rimaste <b>{rimaste.length} cose</b></>}</span><button className="link" style={{ whiteSpace: "nowrap" }} onClick={riporta}>Porta a oggi</button></div>}
-          {liberi.map((v) => <div key={v.id} className={"riga" + (v.d ? " fatto" : "")}><button className="testo" style={{ flex: 1 }} onClick={() => setApri(v)}><b>{v.x}</b></button><Spunta on={v.d} colore={CAT[v.cat || categoria(v.x)].c} nome={v.x} onClick={() => spunta(v)} /></div>)}
+          {liberi.map((v) => <div key={v.id} className={"riga" + (v.d ? " fatto" : "")}><button className="testo" style={{ flex: 1 }} onClick={() => setApri(v)}><b>{v.x}</b></button><Spunta on={v.d} cat={v.cat || categoria(v.x)} nome={v.x} disabled={!!v.m && giorno > T} onClick={() => spunta(v)} /></div>)}
           {!liberi.length && <p className="mut" style={{ margin: "0 0 4px" }}>Vuoto. Quello che scrivi senza ora finisce qui.</p>}
           <SvuotaTesta iniziale={imp.testa || ""} salva={(t) => t !== (imp.testa || "") && salvaImpostazioni(ctx, { testa: t })} smista={aggiungiRighe} />
         </section>
@@ -243,12 +268,13 @@ export function Giornata({ ctx, abitudini, onAbitudini }) {
       </div>
 
       <div className="col">
+        <Gioco ctx={ctx} missioni={missioni} giorno={giorno} setGiorno={setGiorno} T={T} pronto={cal.stato === "ok" && cal.mese === giorno.slice(0, 7)} avvisa={(t) => setAvviso({ t })} />
         <section className="foglio">
           <h2 className="tit">Com’è andata?<small>finisce nel quaderno</small></h2>
           <Riga valore={R.momento || ""} chiave={giorno} salva={(t) => salvaGiorno(ctx, giorno, { momento: t || null })} />
           <Scelta titolo="Umore" v={R.umore} voci={[[1, "Giù"], [2, "Così così"], [3, "Bene"]]} icona on={(n) => salvaGiorno(ctx, giorno, { umore: n })} />
           <Scelta titolo="Stress" v={R.stress} voci={[[1, "Poco"], [2, "Medio"], [3, "Tanto"]]} on={(n) => salvaGiorno(ctx, giorno, { stress: n })} />
-          <button className="link" style={{ marginTop: 10 }} onClick={onAbitudini}>Modifica le missioni</button>
+          <button className="link" style={{ marginTop: 10 }} onClick={onAbitudini}>Modifica le abitudini</button>
         </section>
 
         <section className="foglio">
@@ -261,7 +287,7 @@ export function Giornata({ ctx, abitudini, onAbitudini }) {
         </section>
       </div>
 
-      {apri && <SchedaVoce v={apri} giorno={giorno} onClose={() => setApri(null)} onSalva={salvaVoce} onTogli={(v) => salvaGiorno(ctx, giorno, { piano: piano.filter((p) => p.id !== v.id) })} />}
+      {apri && <SchedaVoce v={apri} segna={giorno <= T ? segna : null} liv={apri.m ? livello(apri.m.a, rigaV(apri.m)) : 0} onAbitudini={onAbitudini} giorno={giorno} onClose={() => setApri(null)} onSalva={salvaVoce} onTogli={(v) => salvaGiorno(ctx, giorno, { piano: piano.filter((p) => p.id !== v.id) })} />}
       {avviso && <div className="avviso" role="status">{avviso.t}{avviso.url && <> <a href={avviso.url} target="_blank" rel="noreferrer">{avviso.l}</a></>}</div>}
     </div>
   );
@@ -272,10 +298,41 @@ function AnelloG({ p }) {
   return <svg width="62" height="62" viewBox="0 0 62 62" role="img" aria-label={`${Math.round(p * 100)} per cento`} style={{ flex: "none" }}><circle cx="31" cy="31" r={r} fill="none" stroke="var(--soft)" strokeWidth="6" />{p > 0 && <circle cx="31" cy="31" r={r} fill="none" stroke="var(--red)" strokeWidth="6" strokeLinecap="round" strokeDasharray={`${c * p} ${c}`} transform="rotate(-90 31 31)" style={{ transition: "stroke-dasharray .3s" }} />}<text x="31" y="36" textAnchor="middle" fontSize="15" fontWeight="650" fill="var(--testo)">{Math.round(p * 100)}%</text></svg>;
 }
 
-function Vuoto({ min, da, adesso, onPiu }) {
-  return <div className="vuoto"><div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gridColumn: 3 }}>
-    <span className="mut">{adesso != null ? <b style={{ color: "var(--red)", fontWeight: 600 }}>Libero ancora {durata(adesso)}</b> : `${durata(min)} ${min === 60 ? "libera" : "liberi"}`}</span>
-    <button onClick={() => onPiu(da)} aria-label={`Aggiungi alle ${orario(da)}`} style={{ width: 44, height: 38, border: 0, background: "none", fontSize: 20, color: "var(--mut)" }}>+</button></div></div>;
+// il filo tra due capsule: sfuma da un colore all'altro e, se c'è tempo libero, lo dice
+function Filo({ da, a, min, dalle, adesso, onPiu }) {
+  const libero = min >= 20;
+  return <div className="filo" style={{ minHeight: libero ? 44 : 22 }}><i style={{ background: `linear-gradient(${da},${a})` }} />
+    {libero && <><span className="mut" style={{ fontSize: 13 }}>{adesso != null ? <b style={{ color: "var(--red)", fontWeight: 600 }}>Libero ancora {durata(adesso)}</b> : `${durata(min)} ${min === 60 ? "libera" : "liberi"}`}</span>
+      <button className="piu" onClick={() => onPiu(dalle)} aria-label={`Aggiungi alle ${orario(dalle)}`}>+</button></>}</div>;
+}
+
+// L'altra vista: le ore a sinistra, la linea colorata e le schede. I tempi lunghi si accorciano, quelli corti restano leggibili.
+function Ore({ voci, ora, futuro, onApri, onSpunta, onPiu }) {
+  if (!voci.length) return null;
+  const pezzi = [], ancore = []; let y = 8, fine = 0;
+  const punto = (t, py) => { const u = ancore[ancore.length - 1]; if (!u || t > u[0]) ancore.push([t, py]); else if (t === u[0]) u[1] = py; };
+  voci.forEach((v, i) => {
+    const buco = i ? v.da - fine : 0;
+    if (buco >= 20) { const h = Math.max(40, Math.min(96, buco * .7)); pezzi.push({ lib: true, da: fine, min: buco, y, h }); y += h; } else if (i) y += 6;
+    const h = Math.max(66, Math.min(150, (v.a - v.da) * .8)); punto(v.da, y);
+    pezzi.push({ v, y, h }); y += h; fine = Math.max(fine, v.a);
+    if (v.a > v.da && (!voci[i + 1] || v.a <= voci[i + 1].da)) punto(v.a, y);
+  });
+  const alt = y + 8, primo = ancore[0][0], ultimo = ancore[ancore.length - 1][0];
+  const aY = (t) => { const i = ancore.findIndex(([x]) => x >= t); if (i <= 0) return ancore[0][1]; const [t0, y0] = ancore[i - 1], [t1, y1] = ancore[i]; return y0 + (t - t0) / (t1 - t0) * (y1 - y0); };
+  const righe = []; for (let t = Math.ceil(primo / 60) * 60; t <= ultimo; t += 60) { const py = aY(t); if (!righe.length || py - righe[righe.length - 1][1] >= 24) righe.push([t, py]); }
+  const sch = pezzi.filter((p) => p.v), tinta = (p) => TINTA[p.v.cat] || TINTA.altro;
+  const tratti = []; sch.forEach((p) => { const u = tratti[tratti.length - 1]; if (u && u.cat === p.v.cat) u.fine = p.y + p.h; else tratti.push({ cat: p.v.cat, y: p.y, fine: p.y + p.h }); });
+  const qui = ora != null && ora >= primo && ora <= ultimo ? aY(ora) : null;
+  return <div className="ore" style={{ height: alt }}>
+    {righe.filter(([, py]) => qui == null || Math.abs(py - qui) > 4).map(([t, py]) => <React.Fragment key={t}><span className="h" style={{ top: py }}>{orario(t)}</span><span className="tr" style={{ top: py }} /></React.Fragment>)}
+    <span className="asse" style={{ top: 0, height: alt, background: `linear-gradient(${sch.map((p) => `${tinta(p)} ${p.y + 8}px,${tinta(p)} ${p.y + p.h - 8}px`).join(",")})` }} />
+    {tratti.filter((t) => t.fine - t.y > 7.5 * CAT[t.cat].n.length + 8).map((t) => <span key={t.y} className="tipo" style={{ top: t.y, height: t.fine - t.y }}><span style={{ color: "var(--mut)" }}>{CAT[t.cat].n}</span></span>)}
+    {pezzi.map((p) => p.lib ? <button key={"l" + p.y} className="lib" style={{ top: p.y, height: p.h }} onClick={() => onPiu(p.da)} aria-label={`Aggiungi alle ${orario(p.da)}`}><span>Libero · {durata(p.min)}</span><i>+</i></button>
+      : <div key={p.v.id} className={"sch" + (p.v.d ? " fatto" : "")} style={{ top: p.y, height: p.h }}><Spunta on={p.v.d} cat={p.v.cat} nome={p.v.x} disabled={!!p.v.m && futuro} onClick={() => onSpunta(p.v)} />
+        <button className="testo" onClick={() => onApri(p.v)}><b className="una">{p.v.x}</b><span>{p.v.a > p.v.da ? `${orario(p.v.da)} - ${orario(p.v.a)}` : orario(p.v.da)}</span></button></div>)}
+    {qui != null && <><span className="ades" style={{ top: qui }} /><span className="adh" style={{ top: qui }}>{orario(ora)}</span></>}
+  </div>;
 }
 
 function Aggiungi({ onOk }) {
@@ -315,12 +372,23 @@ function Libro({ imp, salva }) {
   </div>;
 }
 
-function SchedaVoce({ v, giorno, onClose, onSalva, onTogli }) {
-  const [f, setF] = useState(() => { const { da, a, cal, ...r } = v; return { dur: 30, ...r }; });
+// Un'abitudine: la spunta la segna fatta; qui si può dire che se n'è fatta solo una parte
+function Quanto({ m, liv, segna, onClose }) {
+  const b = (l, t, sotto) => <button key={l} aria-pressed={liv === l} onClick={() => { segna(m, liv === l ? 0 : l); onClose(); }} style={{ border: 0, borderRadius: 16, padding: "12px 14px", textAlign: "left", background: liv === l ? C.text : C.soft, color: liv === l ? C.su : C.text, font: "inherit", fontSize: 13.5, lineHeight: 1.35, cursor: "pointer" }}><b style={{ display: "block", fontSize: 15.5, fontWeight: 600 }}>{t}</b>{sotto}</button>;
+  return <div style={{ display: "grid", gap: 8, margin: "14px 0" }}>{b(2, "Fatta", m.a.pieno || "Come da programma")}{b(1, "Fatta solo in parte", (m.a.minimo || "Almeno 5 minuti") + ". Vale lo stesso per la giornata")}</div>;
+}
+
+function SchedaVoce({ v, segna, liv, onAbitudini, giorno, onClose, onSalva, onTogli }) {
+  const [f, setF] = useState(() => { const { da, a, cal, m, ...r } = v; return { dur: 30, ...r }; });
   const [g, setG] = useState(giorno);
   const s = (k) => (x) => setF((o) => ({ ...o, [k]: x }));
+  const quanto = v.m && segna && <Quanto m={v.m} liv={liv} segna={segna} onClose={onClose} />;
+  if (v.m && !v.cal) return <Modal title={v.x} onClose={onClose}>
+    <div style={{ fontSize: 15 }}>{v.da != null ? `Ogni giorno alle ${orario(v.da)}` : "Ogni giorno, quando vuoi"}</div>{quanto}
+    <Btn variant="link" onClick={() => { onClose(); onAbitudini(); }}>Modifica le abitudini</Btn>
+  </Modal>;
   if (v.cal) return <Modal title={v.x} onClose={onClose}>
-    <div style={{ fontSize: 15, lineHeight: 1.5 }}>{orario(v.da)}–{orario(v.a)}{v.luogo && <><br /><a href={"https://maps.google.com/?q=" + encodeURIComponent(v.luogo)} target="_blank" rel="noreferrer">{v.luogo}</a></>}</div>
+    <div style={{ fontSize: 15, lineHeight: 1.5 }}>{orario(v.da)}–{orario(v.a)}{v.luogo && <><br /><a href={"https://maps.google.com/?q=" + encodeURIComponent(v.luogo)} target="_blank" rel="noreferrer">{v.luogo}</a></>}</div>{quanto}
     {v.note && <div style={{ whiteSpace: "pre-wrap", fontSize: 14.5, lineHeight: 1.5, marginTop: 12, overflowWrap: "anywhere" }}>{v.note}</div>}
     <p style={{ fontSize: 13, color: C.slate }}>Arriva da Google Calendar: ora e nome si cambiano lì.</p>
     <a href={`https://calendar.google.com/calendar/r/day/${giorno.split("-").map(Number).join("/")}`} target="_blank" rel="noreferrer" style={{ fontWeight: 600, fontSize: 14 }}>Apri Google Calendar</a>

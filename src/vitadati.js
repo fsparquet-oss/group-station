@@ -56,6 +56,8 @@ export const CAT = {
   dio: { n: "Dio", c: "#c08a2b" }, corpo: { n: "Corpo", c: "#e8712a" }, lettura: { n: "Lettura", c: "#7d6bb0" },
   famiglia: { n: "Famiglia", c: "#cf6a8c" }, viaggio: { n: "Viaggio", c: "#2f9a94" }, riposo: { n: "Riposo", c: "#5d6d8c" }, altro: { n: "Altro", c: "#77706a" },
 };
+// Tinte chiare per le capsule della Giornata (icona scura sopra)
+export const TINTA = { lavoro: "#a6c8ff", appuntamento: "#c3e08c", intenso: "#fb8f8a", dio: "#ffe1a3", corpo: "#ffb47d", lettura: "#cdbaff", famiglia: "#ffa9c6", viaggio: "#8fe2d6", riposo: "#b8c7ea", altro: "#f3f1ed" };
 const REGOLE = [
   ["dio", /bibbia|preghier|pregare|medita|digiun|culto|chiesa|orchestra|tinaret/], ["corpo", /palestra|piscina|allena|corsa|nuoto|camminat/],
   ["riposo", /letto|dormi|pisolin|riposo|sveglia/], ["famiglia", /famiglia|moglie|cena|compleann|mamma|pap[aà]/], ["viaggio", /viagg|volo|austria|zurigo|giappone|azzorre|bigliett|aeroporto|treno/],
