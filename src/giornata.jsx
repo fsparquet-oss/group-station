@@ -402,6 +402,22 @@ function Quanto({ m, liv, segna, onClose }) {
   return <div style={{ display: "grid", gap: 8, margin: "14px 0" }}>{b(2, "Fatta", m.a.pieno || "Come da programma")}{b(1, "Fatta solo in parte", (m.a.minimo || "Almeno 5 minuti") + ". Vale lo stesso per la giornata")}</div>;
 }
 
+// Quanto dura: scelte veloci, oppure "Scelgo io" con ore e minuti (fino a mezzanotte)
+const VELOCI = [15, 30, 45, 60, 90, 120, 180, 240];
+function Durata({ v, t, on, chip }) {
+  const [mia, setMia] = useState(v > 0 && !VELOCI.includes(v));
+  const h = Math.floor((v || 0) / 60), m = (v || 0) % 60, fine = minuti(t) + (v || 0);
+  const minutiSc = [...new Set([0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, m])].sort((a, b) => a - b);
+  return <div style={{ display: "grid", gap: 10 }}>
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{VELOCI.map((x) => <button key={x} type="button" aria-pressed={!mia && v === x} onClick={() => { setMia(false); on(x); }} style={chip(!mia && v === x)}>{durata(x)}</button>)}
+      <button type="button" aria-pressed={mia} onClick={() => setMia(true)} style={chip(mia)}>Scelgo io</button></div>
+    {mia && <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 10 }}>
+      <Field label="Ore" value={h} onChange={(x) => on(Number(x) * 60 + m || 5)} options={Array.from({ length: 24 }, (_, i) => ({ value: i, label: i === 1 ? "1 ora" : `${i} ore` }))} />
+      <Field label="Minuti" value={m} onChange={(x) => on(h * 60 + Number(x) || 5)} options={minutiSc.map((x) => ({ value: x, label: `${x} min` }))} /></div>}
+    {v > 0 && <div style={{ fontSize: 13.5, color: C.slate }}>{fine > 1440 ? "Passa la mezzanotte: in giornata si ferma alle 24:00" : `Dalle ${t} alle ${fine === 1440 ? "24:00" : orario(fine)}`}</div>}
+  </div>;
+}
+
 function SchedaVoce({ v, segna, liv, onAbitudini, giorno, onClose, onSalva, onTogli, onCambia, onSalta, onFerma }) {
   const ab = v.m && !v.cal ? v.m.a : null; // abitudine: si apre con le stesse caselle
   const [rip, setRip] = useState(ab ? { ogni: "giorno", ...ab.ripeti } : null);
@@ -437,7 +453,7 @@ function SchedaVoce({ v, segna, liv, onAbitudini, giorno, onClose, onSalva, onTo
         {!ab ? <Field label={rip ? "Comincia il" : "Giorno"} type="date" value={g} onChange={(x) => x && setG(x)} /> : rip.dal && <Field label="Comincia il" type="date" value={rip.dal} onChange={(x) => x && setRip((r) => ({ ...r, dal: x }))} />}
         <Field label="Ora (se serve)" type="time" value={f.t} onChange={s("t")} /></div>
       <Ripeti v={rip} g={rip?.dal || g} on={setRip} senzaMai={!!ab} />
-      {f.t && <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{[15, 30, 45, 60, 90, 120, 180, 240].map((m) => <button key={m} onClick={() => s("dur")(m)} style={chip(f.dur === m)}>{durata(m)}</button>)}</div>}
+      {f.t && <Durata v={f.dur} t={f.t} on={s("dur")} chip={chip} />}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{Object.entries(CAT).map(([k, x]) => <button key={k} onClick={() => s("cat")(k)} style={chip(cat === k, x.c)}>{x.n}</button>)}</div>
       <Field label="Note" area={2} value={f.note} onChange={s("note")} />
       {f.x.trim() && <a href={linkGoogle({ x: f.x, k: g, t: f.t, dur: f.dur || 30, note: f.note, ripeti: rip })} target="_blank" rel="noreferrer" style={{ fontSize: 14, fontWeight: 600 }}>Copia su Google Calendar</a>}
