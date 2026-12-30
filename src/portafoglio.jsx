@@ -79,20 +79,19 @@ const Capo = ({ t, children }) => <div className="capo"><h2>{t}</h2>{children}</
 export function Portafoglio({ ctx, bustePagina, fissePagina }) {
   const { d } = ctx;
   const [sez, setSez] = useState("riepilogo");
-  const [mov, setMov] = useState(null), [conto, setConto] = useState(null), [deb, setDeb] = useState(null), [lim, setLim] = useState(false);
+  const [mov, setMov] = useState(null), [conto, setConto] = useState(null), [lim, setLim] = useState(false);
   const conti = d.vita_conti.filter((c) => c.attivo !== false);
   const nuovo = (x) => setMov({ tipo: "uscita", data: oggi(), categoria: "Spesa", conto_id: conti[0]?.id ?? null, ...x });
   const paga = (x) => nuovo(x.fissa ? { tipo: "uscita", importo: x.importo, descrizione: x.nome, categoria: catDi(x.fissa.categoria)[0], fissa_id: x.fissa.id } : { tipo: "debito", importo: x.importo, descrizione: x.nome, debito_id: x.debito.id });
-  const p = { ctx, d, conti, nuovo, paga, setMov, setConto, setDeb, setLim, setSez };
+  const p = { ctx, d, conti, nuovo, paga, setMov, setConto, setLim, setSez };
   return <div className="pf"><style>{CSS}</style>
-    <Segment items={[["riepilogo", "Riepilogo"], ["movimenti", "Movimenti"], ["buste", "Buste"], ["debiti", "Rate"]]} value={sez} onChange={setSez} style={{ justifySelf: "start" }} />
+    <Segment items={[["riepilogo", "Riepilogo"], ["movimenti", "Movimenti"], ["buste", "Buste"], ["fisse", "Fisse"]]} value={sez} onChange={setSez} style={{ justifySelf: "start" }} />
     {sez === "riepilogo" && <Riepilogo {...p} />}
     {sez === "movimenti" && <Movimenti {...p} />}
     {sez === "buste" && <div>{bustePagina}</div>}
-    {sez === "debiti" && <><Debiti {...p} /><div>{fissePagina}</div></>}
+    {sez === "fisse" && <div>{fissePagina}</div>}
     {mov && <FinestraMovimento ctx={ctx} m={mov} conti={conti} onClose={() => setMov(null)} />}
     {conto && <FinestraConto ctx={ctx} c={conto} onClose={() => setConto(null)} />}
-    {deb && <FinestraDebito ctx={ctx} x={deb} onClose={() => setDeb(null)} />}
     {lim && <FinestraLimiti ctx={ctx} onClose={() => setLim(false)} />}
   </div>;
 }
@@ -130,13 +129,14 @@ function Riepilogo({ ctx, d, conti, nuovo, paga, setMov, setConto, setLim, setSe
           <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap", marginTop: 4 }}><span className="num" style={{ fontSize: 32, fontWeight: 600, color: libero < 0 ? C.red : C.text }}>{mostra(libero)}</span>{libero > 0 && !nascondi && <span className="mut">{gg < 5 ? (gg === 1 ? "è l’ultimo giorno del mese" : `mancano ${gg} giorni`) : `${euro(libero / gg)} al giorno per ${gg} giorni`}</span>}</div>
           <div className="mut" style={{ marginTop: 8 }}>{attesiTot ? `Già tolti ${nascondi ? "gli importi" : euroC(attesiTot)} ancora da pagare a ${nomeMese(mese).split(" ")[0].toLowerCase()}.` : "Non ci sono altre spese fisse o rate da pagare questo mese."}</div>
         </Card>
+        <RiassuntoDebiti ctx={ctx} mostra={mostra} />
       </div>
       <Analisi d={d} mese={mese} />
     </div>
     <div className="gr g3">
       <Card><Capo t="Da pagare questo mese"><span className="mut num">{attesiTot ? euro(attesiTot) : ""}</span></Capo>
         {attesi.slice(0, 5).map((x) => { const g = giorniA(x.data); return <div key={x.k} className="mv"><span className="ic" style={{ background: tinta(x.debito ? "#c98055" : catDi(x.fissa.categoria)[2]), color: x.debito ? "#c98055" : catDi(x.fissa.categoria)[2] }}><Ico k={x.debito ? "debito" : catDi(x.fissa.categoria)[1]} /></span><span className="tx"><b>{x.nome}</b><span style={g < 0 ? { color: C.red } : null}>{euroC(x.importo)} · {g < 0 ? `in ritardo di ${-g} ${g === -1 ? "giorno" : "giorni"}` : g === 0 ? "oggi" : `tra ${g} ${g === 1 ? "giorno" : "giorni"}`}</span></span><Btn small variant="soft" onClick={() => paga(x)} style={{ minHeight: 40 }}>Pagata</Btn></div>; })}
-        {!attesi.length && <p className="mut" style={{ margin: 0 }}>Tutto pagato. Spese fisse e rate si aggiungono in “Rate”.</p>}</Card>
+        {!attesi.length && <p className="mut" style={{ margin: 0 }}>Tutto pagato. Le spese fisse si aggiungono in “Fisse”, le rate in “Debiti”.</p>}</Card>
       <Limiti d={d} mese={mese} onApri={() => setLim(true)} />
       <Card><Capo t="Questo mese"><span className="mut">{nomeMese(mese, true)}</span></Capo>
         {[["Entrate", entrate, "var(--green)"], ["Uscite", uscite, "var(--red)"]].map(([l, v, c]) => <div key={l} style={{ marginBottom: 14 }}><div style={{ display: "flex", justifyContent: "space-between", marginBottom: 7, fontSize: 14 }}><span>{l}</span><b className="num">{mostra(v)}</b></div><Barra p={v / Math.max(entrate, uscite, 1) * 100} c={c} h={8} /></div>)}
@@ -210,14 +210,57 @@ function Movimenti({ d, nuovo, setMov }) {
   </>;
 }
 
-function Debiti({ d, setDeb, nuovo }) {
-  const l = d.vita_debiti.map((x) => ({ x, r: residuo(x, d.vita_movimenti) })).sort((a, b) => (a.r === 0) - (b.r === 0) || a.r - b.r), tot = somma(l, (y) => y.r), rate = somma(l.filter((y) => y.r > 0), (y) => y.x.rata);
-  return <Card><Capo t="Debiti"><Btn small onClick={() => setDeb({ totale: "", gia_pagato: "" })} style={{ minHeight: 40 }}>+ Debito</Btn></Capo>
-    {l.length > 0 && <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap", marginBottom: 6 }}><span className="num" style={{ fontSize: 32, fontWeight: 600 }}>{euroC(tot)}</span><span className="mut">{tot ? `ancora da restituire${rate ? ` · ${euro(rate)} di rate al mese` : ""}` : "Hai finito tutti i debiti"}</span></div>}
-    {l.map(({ x, r }, i) => { const p = Number(x.totale) ? (1 - r / Number(x.totale)) * 100 : 100, mesi = Number(x.rata) > 0 && r > 0 ? Math.ceil(r / Number(x.rata)) : null; return <div key={x.id} style={{ borderTop: `1px solid ${C.bordo}`, padding: "14px 0", opacity: r ? 1 : .6 }}>
-      <div style={{ display: "flex", gap: 10, alignItems: "center" }}><button onClick={() => setDeb(x)} style={{ border: 0, background: "none", padding: 0, textAlign: "left", flex: 1, minWidth: 0, minHeight: 44 }}><b style={{ display: "block", fontSize: 15, fontWeight: 600 }}>{x.nome}</b><span className="mut">{r ? <>Restano {euroC(r)} di {euroC(x.totale)}{mesi ? ` · finito tra ${mesi} ${mesi === 1 ? "mese" : "mesi"}` : ""}</> : "Chiuso"}</span></button>{r > 0 && <Btn small variant="soft" style={{ minHeight: 40 }} onClick={() => nuovo({ tipo: "debito", debito_id: x.id, importo: Math.min(r, Number(x.rata) || r), descrizione: x.nome })}>Paga</Btn>}</div>
-      <div style={{ marginTop: 9 }}><Barra p={p} c="var(--green)" h={8} /></div></div>; })}
-    {!l.length && <p className="mut" style={{ margin: 0 }}>Scrivi a chi devi soldi, quanto e la rata: vedi quanto manca e quando finisci.</p>}</Card>;
+// ─────────────────────────────────────────── DEBITI (pagina a sé in La mia vita)
+// Per ogni debito: quanto resta, se la rata di questo mese è pagata, in che mese finisce
+function contiDebiti(d) {
+  const mese = oggi().slice(0, 7);
+  const l = d.vita_debiti.map((x) => {
+    const mov = d.vita_movimenti.filter((m) => m.debito_id === x.id), r = residuo(x, d.vita_movimenti), rata = Number(x.rata) || 0;
+    const pagata = mov.some((m) => m.data.slice(0, 7) === mese), n = rata && r ? Math.ceil(r / rata) : 0;
+    const f = new Date(mese + "-15T12:00:00"); f.setMonth(f.getMonth() + n - (pagata ? 0 : 1));
+    const g = rata && r && !pagata ? giorniA(`${mese}-${String(Math.min(Number(x.giorno) || ultimoGiorno(mese), ultimoGiorno(mese))).padStart(2, "0")}`) : null;
+    return { x, r, rata, pagata, fine: n ? f : null, g };
+  }).sort((a, b) => (a.r === 0) - (b.r === 0) || a.r - b.r);
+  const vivi = l.filter((y) => y.r > 0), fini = vivi.map((y) => y.fine).filter(Boolean);
+  return { l, vivi, resta: somma(vivi, (y) => y.r), totale: somma(l, (y) => y.x.totale), rate: somma(vivi, (y) => y.rata), senza: vivi.filter((y) => !y.rata).length, libero: fini.length ? new Date(Math.max(...fini)) : null };
+}
+const meseAnno = (f) => f.toLocaleDateString("it-IT", { month: "long", year: "numeric" });
+
+function RiassuntoDebiti({ ctx, mostra }) {
+  const c = contiDebiti(ctx.d);
+  return <button onClick={() => ctx.vai({ tipo: "vita", tab: "debiti" })} style={{ border: 0, padding: 20, borderRadius: 26, background: C.card, boxShadow: `inset 0 0 0 1px ${C.bordo}`, textAlign: "left", width: "100%" }}>
+    <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}><span className="mut">Debiti ancora da restituire</span><span style={{ fontSize: 13.5, fontWeight: 600, color: C.slate }}>Apri</span></span>
+    <span style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap", margin: "4px 0 12px" }}><span className="num" style={{ fontSize: 28, fontWeight: 600 }}>{mostra(c.resta)}</span><span className="mut">{!c.l.length ? "Aggiungi il primo" : !c.resta ? "Tutti chiusi" : c.libero && !c.senza ? `finisci a ${meseAnno(c.libero)}` : ""}</span></span>
+    <Barra p={c.totale ? (1 - c.resta / c.totale) * 100 : 0} c="var(--green)" h={8} /></button>;
+}
+
+export function PaginaDebiti({ ctx }) {
+  const { d } = ctx, [mov, setMov] = useState(null), [deb, setDeb] = useState(null);
+  const conti = d.vita_conti.filter((c) => c.attivo !== false), c = contiDebiti(d), reso = c.totale - c.resta, pct = c.totale ? reso / c.totale * 100 : 0;
+  const aggiungi = () => setDeb({ totale: "", gia_pagato: "" });
+  const paga = ({ x, r, rata }) => setMov({ tipo: "debito", data: oggi(), conto_id: conti[0]?.id ?? null, debito_id: x.id, importo: Math.min(r, rata || r), descrizione: x.nome });
+  const pagati = d.vita_movimenti.filter((m) => m.tipo === "debito").sort((a, b) => b.data.localeCompare(a.data) || b.id - a.id).slice(0, 8);
+  return <div className="pf"><style>{CSS}</style>
+    {!c.l.length ? <Card><div className="vuS"><p style={{ margin: "0 0 14px", fontSize: 15, lineHeight: 1.5 }}>Scrivi a chi devi soldi, quanto e la rata.<br />Vedi quanto manca e in che mese finisci.</p><Btn onClick={aggiungi} style={{ minHeight: 46 }}>+ Aggiungi il primo debito</Btn></div></Card> : <>
+      <Card style={{ padding: ctx.mobile ? 20 : 26 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}><span className="mut" style={{ fontSize: 14 }}>{c.resta ? "Ti restano da restituire" : "Hai finito tutti i debiti"}</span><Btn small onClick={aggiungi} style={{ minHeight: 40 }}>+ Debito</Btn></div>
+        <div className="num" style={{ fontSize: ctx.mobile ? 40 : 50, fontWeight: 600, lineHeight: 1.1, margin: "6px 0 16px" }}>{euroC(c.resta)}</div>
+        <Barra p={pct} c="var(--green)" h={12} />
+        <div className="mut" style={{ marginTop: 8 }}>Hai già restituito {euroC(reso)} su {euroC(c.totale)}, il {Math.floor(pct)}%</div>
+        {c.resta > 0 && <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 18 }}>{[["Rate ogni mese", euroC(c.rate)], ["Finisci tutto a", c.senza || !c.libero ? "–" : meseAnno(c.libero)]].map(([t, v]) => <div key={t} style={{ background: C.soft, borderRadius: 18, padding: "12px 16px" }}><div className="mut">{t}</div><div style={{ fontSize: 17, fontWeight: 650, marginTop: 3 }}>{v}</div></div>)}</div>}
+        {c.senza > 0 && <div className="mut" style={{ marginTop: 10 }}>{c.senza === 1 ? "Un debito non ha" : `${c.senza} debiti non hanno`} la rata: scrivila e ti dico quando finisci.</div>}
+      </Card>
+      <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,340px),1fr))" }}>{c.l.map((y) => { const { x, r, rata, pagata, fine, g } = y, p = Number(x.totale) ? (1 - r / Number(x.totale)) * 100 : 100; return <Card key={x.id} style={{ opacity: r ? 1 : .65 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}><b style={{ fontSize: 17, fontWeight: 650, lineHeight: 1.25, overflowWrap: "anywhere" }}>{x.nome}</b><button className="lk" style={{ margin: "-8px 0", minHeight: 44 }} onClick={() => setDeb(x)} aria-label={`Modifica ${x.nome}`}>Modifica</button></div>
+        <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap", margin: "8px 0 10px" }}><span className="num" style={{ fontSize: 26, fontWeight: 600 }}>{euroC(r)}</span><span className="mut">{r ? `da dare su ${euroC(x.totale)}` : "Chiuso"}</span></div>
+        <Barra p={p} c="var(--green)" h={8} />
+        {r > 0 && <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginTop: 14 }}><span style={{ fontSize: 13, lineHeight: 1.45, color: C.grey }}>{rata ? <><span style={{ color: pagata ? "var(--green)" : g < 0 ? C.red : C.text, fontWeight: 600 }}>{pagata ? "Rata del mese pagata" : g < 0 ? `Rata in ritardo di ${-g} ${g === -1 ? "giorno" : "giorni"}` : g === 0 ? "Rata oggi" : `Rata tra ${g} ${g === 1 ? "giorno" : "giorni"}`}</span><br />{euroC(rata)} al mese · finisci a {meseAnno(fine)}</> : "Senza rata"}</span><Btn small variant={pagata ? "soft" : undefined} style={{ minHeight: 44, flex: "none" }} onClick={() => paga(y)}>Paga</Btn></div>}
+        {x.note && <div className="mut" style={{ marginTop: 10, whiteSpace: "pre-wrap" }}>{x.note}</div>}</Card>; })}</div>
+      {pagati.length > 0 && <Card><Capo t="Ultimi pagamenti" />{pagati.map((m) => <button key={m.id} className="mv" onClick={() => setMov(m)}><span className="ic" style={{ background: tinta("#c98055"), color: "#c98055" }}><Ico k="debito" /></span><span className="tx"><b>{d.vita_debiti.find((x) => x.id === m.debito_id)?.nome || m.descrizione || "Debito"}</b><span>{new Date(m.data + "T12:00:00").toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" })}</span></span><b className="num" style={{ fontSize: 14.5, whiteSpace: "nowrap" }}>{euroC(m.importo)}</b></button>)}</Card>}
+    </>}
+    {mov && <FinestraMovimento ctx={ctx} m={mov} conti={conti} onClose={() => setMov(null)} />}
+    {deb && <FinestraDebito ctx={ctx} x={deb} onClose={() => setDeb(null)} />}
+  </div>;
 }
 
 // ─────────────────────────────────────────── FINESTRE
@@ -256,7 +299,7 @@ export function FinestraMovimento({ ctx, m, conti, onClose }) {
     {f.tipo === "uscita" && <><Et>Categoria</Et><div className="catS">{CAT_SOLDI.map(([n, ic, c]) => <button key={n} className={f.categoria === n ? "on" : ""} aria-pressed={f.categoria === n} onClick={() => s("categoria", n)}><span style={{ color: f.categoria === n ? "inherit" : c, display: "flex" }}><Ico k={ic} s={22} /></span>{n}</button>)}</div></>}
     {f.tipo === "entrata" && <><Et>Che entrata è</Et><Chips voci={FONTI.map((x) => [x, x])} v={f.categoria} on={(v) => s("categoria", v || "Altro")} /><Et>Da quale azienda, se c’è</Et><Chips voci={d.aziende.filter((a) => a.stato !== "in pausa").map((a) => [a.id, a.nome, <LogoAz key="l" a={a} size={20} />])} v={f.azienda_id} on={(v) => s("azienda_id", v)} /></>}
     {f.tipo === "busta" && <><Et>In quale busta</Et>{buste.length ? <Chips voci={buste.map((o) => [o.id, o.titolo])} v={f.busta_id} on={(v) => s("busta_id", v)} /> : <span style={{ color: C.grey, fontSize: 14 }}>Prima crea una busta nella scheda Buste.</span>}<div style={{ fontSize: 13, color: C.grey, marginTop: 8 }}>Per togliere soldi dalla busta scrivi il numero col meno.</div></>}
-    {f.tipo === "debito" && <><Et>Quale debito</Et>{debiti.length ? <Chips voci={debiti.map((x) => [x.id, x.nome])} v={f.debito_id} on={(v) => s("debito_id", v)} /> : <span style={{ color: C.grey, fontSize: 14 }}>Prima aggiungi il debito in “Rate”.</span>}</>}
+    {f.tipo === "debito" && <><Et>Quale debito</Et>{debiti.length ? <Chips voci={debiti.map((x) => [x.id, x.nome])} v={f.debito_id} on={(v) => s("debito_id", v)} /> : <span style={{ color: C.grey, fontSize: 14 }}>Prima aggiungilo nella pagina “Debiti”.</span>}</>}
     {conti.length > 0 && <><Et>{f.tipo === "entrata" ? "Arriva su" : f.tipo === "giro" ? "Da" : "Pagato con"}</Et><Chips voci={conti.map((c) => [c.id, c.nome])} v={f.conto_id} on={(v) => s("conto_id", v)} /></>}
     {f.tipo === "giro" && <><Et>A</Et><Chips voci={conti.filter((c) => c.id !== f.conto_id).map((c) => [c.id, c.nome])} v={f.conto_a_id} on={(v) => s("conto_a_id", v)} /></>}
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 150px", gap: 8, marginTop: 18 }}><Field value={f.descrizione} onChange={(v) => s("descrizione", v)} placeholder="Nota, se serve" /><Field type="date" value={f.data} onChange={(v) => s("data", v)} /></div>

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "./supabase";
-import { SEZ_VITA } from "./vitasez";
+import { SEZ_VITA, BARRA_VITA } from "./vitasez";
 import { C, Logo, LogoAz, Btn, Card, Field, Vuoto, settimanaScorsa, oggi } from "./ui";
 import { Azienda, Accessi, scadenzeVicine } from "./views";
 import { Dashboard, PaginaOggi, PaginaObiettivi, PaginaOrg, PaginaScadenze } from "./dashboard";
@@ -165,7 +165,7 @@ export default function App() {
   // Sul telefono la barra in basso cambia: dentro "La mia vita" ha le sue sezioni, fuori quelle del gruppo
   const altro = { k: "altro", label: "Menu", icon: <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h10" /></svg>, on: () => setMenu(true) };
   const nav = inVita
-    ? SEZ_VITA.slice(0, 4).map(([k, l, ic]) => ({ k, label: l, icon: ic(21), qui: tabVita === k, on: () => vai({ tipo: "vita", tab: k }) }))
+    ? BARRA_VITA.map(([k, l, ic]) => ({ k, label: l, icon: ic(21), qui: tabVita === k || (k === "soldi" && tabVita === "debiti"), on: () => vai({ tipo: "vita", tab: k }) }))
     : [["home", "Gruppo"], ["cruscotto", "Spese"], ["scadenze", "Scadenze"], haVita ? ["vita", "Mia vita"] : ["bigliettini", "Bigliettini"]].map(([k, l]) => ({ k, label: l, icon: <Icona k={k} size={21} />, badge: k === "scadenze" ? scadVicine : 0, qui: vista.tipo === k, on: () => vai({ tipo: k }) }));
   const voceNav = [...nav, altro], navAttiva = voceNav.findIndex((v) => v.qui);
   const bottomNav = mobile && (

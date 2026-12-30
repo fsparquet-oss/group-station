@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { salva, elimina } from "./db";
 import { C, Btn, Card, Field, Modal, Dot, Vuoto, Label, Anello, Segment, vetro, euro, num, data, giorniA, numero, oggi } from "./ui";
-import { Portafoglio, FinestraMovimento } from "./portafoglio";
+import { Portafoglio, PaginaDebiti, FinestraMovimento } from "./portafoglio";
 import { AnalisiSoldi, BachecaSpunti, SpeseFisse } from "./soldi";
 import { PianoBibbia } from "./bibbia";
 import { Giornata, Ruota, CSS } from "./giornata";
@@ -34,6 +34,8 @@ export function PaginaVita({ ctx, tab }) {
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 280px), 1fr))", gap: 14, marginBottom: 16 }}>{buste.map((o) => <SchedaObiettivo key={o.id} o={o} onApri={() => setModOb(o)} onVersa={() => setVersa(o)} />)}</div>
           <AnalisiSoldi ctx={ctx} buste={buste} /><div style={{ height: 16 }} /><BachecaSpunti /></>}
         fissePagina={<SpeseFisse ctx={ctx} />} />}
+
+      {tab === "debiti" && <PaginaDebiti ctx={ctx} />}
 
       {tab === "salute" && <Salute ctx={ctx} />}
 
