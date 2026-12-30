@@ -1,17 +1,18 @@
 import React, { useEffect, useRef, useState } from "react";
-import { senzaEmoji, minuti, pad, piu, quanto, rigaGiorno, salvaGiorno, salvaAbitudine, mezzogiorno } from "./vitadati";
+import { vale, senzaEmoji, minuti, pad, piu, quanto, rigaGiorno, salvaGiorno, salvaAbitudine, mezzogiorno } from "./vitadati";
 
 // Il gioco (26 dic. 2026): ogni abitudine è una missione con versione minima e versione intera.
 // Giornata VINTA = tutte almeno al minimo. PERFETTA = tutte intere. Ogni giornata vinta posa una doga nel pavimento del mese.
 // Le missioni di ogni giorno dipendono da Google Calendar: alcune ci sono solo se in programma, in viaggio restano solo quelle leggere.
 const eViaggio = (e) => /✈|viaggio|corso /iu.test(e.x);
-export function missioniDi(abitudini, eventi) {
+// giocate = missioni già salvate di un giorno passato: cambiare la ripetizione oggi non cambia la storia
+export function missioniDi(abitudini, eventi, giorno, giocate) {
   const viaggio = eventi.some((e) => e.t === "tutto il giorno" && eViaggio(e));
   const orari = eventi.filter((e) => e.t !== "tutto il giorno");
   return abitudini.map((a) => {
     let ev = null; if (a.cal) { const r = new RegExp(a.cal, "i"); ev = orari.find((e) => r.test(senzaEmoji(e.x))) || null; }
     return { a, ev, da: ev ? minuti(ev.t) : a.ora ? minuti(a.ora) : 1439, nome: a.solo_cal && ev ? senzaEmoji(ev.x) : a.nome };
-  }).filter((m) => (viaggio ? m.a.in_viaggio : !m.a.solo_cal || m.ev)).sort((x, y) => x.da - y.da);
+  }).filter((m) => giocate?.length ? giocate.includes(m.a.id) : vale(m.a, giorno) && (viaggio ? m.a.in_viaggio : !m.a.solo_cal || m.ev)).sort((x, y) => x.da - y.da);
 }
 export const indice = (d) => { const m = new Map(); d.vita_valori.forEach((v) => m.set(v.abitudine_id + "|" + v.giorno, v)); return m; };
 export const livello = (a, v) => { const q = quanto(a, v); return q >= 1 ? 2 : q > 0 ? 1 : 0; };

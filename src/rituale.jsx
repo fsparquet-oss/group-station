@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { supabase } from "./supabase";
 import { C, Btn, oggi } from "./ui";
+import { vale } from "./vitadati";
 
 // Rituale (22 nov. 2026, esempio "Habit Tracker: Streak Heatmap" scelto da Fabio):
 // mappa a quadretti dei giorni, serie, check-in totali, andamento — e il passo scomodo di ogni giorno.
@@ -232,13 +233,16 @@ export function Rituale({ ctx, abitudini }) {
     return (g) => {
       if (serieSel === "passo") { const p = (d.vita_passi || []).find((x) => x.giorno === g); return p?.fatto ? 1 : 0; }
       const vs = perGiorno[g] || [];
-      if (serieSel === "tutte") return abitudini.length ? abitudini.reduce((s, a) => s + riuscita(a, vs.find((v) => v.abitudine_id === a.id)), 0) / abitudini.length : 0;
+      if (serieSel === "tutte") { const di = abitudini.filter((a) => vale(a, g) || vs.some((v) => v.abitudine_id === a.id)); return di.length ? di.reduce((s, a) => s + riuscita(a, vs.find((v) => v.abitudine_id === a.id)), 0) / di.length : 0; }
       const a = abitudini.find((x) => String(x.id) === serieSel);
       return a ? riuscita(a, vs.find((v) => v.abitudine_id === a.id)) : 0;
     };
   }, [d, abitudini, serieSel]);
   const soglia = serieSel === "tutte" ? 0.7 : 1;
   const ok = (g) => valoreGiorno(g) >= soglia;
+  // i giorni in cui l'abitudine non è in programma non rompono la serie
+  const scelta = abitudini.find((x) => String(x.id) === serieSel);
+  const fuori = (g) => !!scelta && !vale(scelta, g) && !ok(g);
 
   // griglia: colonne = settimane (lun→dom), finisce con la settimana di oggi
   const oggiS = oggi();
@@ -249,11 +253,11 @@ export function Rituale({ ctx, abitudini }) {
 
   // numeri
   const inizioDati = [...d.vita_valori.map((v) => v.giorno), ...(d.vita_passi || []).map((p) => p.giorno)].sort()[0] || oggiS;
-  let serie = 0; { let g = ok(oggiS) ? oggiS : sposta(oggiS, -1); while (g >= inizioDati && ok(g)) { serie++; g = sposta(g, -1); } }
-  let record = 0, cur = 0; for (let g = inizioDati; g <= oggiS; g = sposta(g, 1)) { if (ok(g)) { cur++; record = Math.max(record, cur); } else cur = 0; }
+  let serie = 0; { let g = ok(oggiS) ? oggiS : sposta(oggiS, -1); while (g >= inizioDati && (ok(g) || fuori(g))) { if (!fuori(g)) serie++; g = sposta(g, -1); } }
+  let record = 0, cur = 0; for (let g = inizioDati; g <= oggiS; g = sposta(g, 1)) { if (ok(g)) { cur++; record = Math.max(record, cur); } else if (!fuori(g)) cur = 0; }
   const checkin = serieSel === "passo" ? (d.vita_passi || []).filter((p) => p.fatto).length
     : d.vita_valori.filter((v) => (serieSel === "tutte" || String(v.abitudine_id) === serieSel) && abitudini.some((a) => a.id === v.abitudine_id) && (v.fatto || v.valore != null)).length;
-  const ult30 = Array.from({ length: 30 }, (_, i) => sposta(oggiS, -i)).filter((g) => g >= inizioDati);
+  const ult30 = Array.from({ length: 30 }, (_, i) => sposta(oggiS, -i)).filter((g) => g >= inizioDati && !fuori(g));
   const media = ult30.length ? Math.round((ult30.reduce((s, g) => s + valoreGiorno(g), 0) / ult30.length) * 100) : 0;
   const giorniOk = ult30.filter(ok).length;
 

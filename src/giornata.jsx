@@ -3,7 +3,8 @@ import { supabase } from "./supabase";
 import { C, Btn, Field, Modal, oggi } from "./ui";
 import { PassoScomodo } from "./rituale";
 import { Gioco, missioniDi, salvaLivello, indice, livello, CSS_GIOCO } from "./gioco";
-import { GG, CAT, TINTA, categoria, senzaEmoji, ds, piu, lunediDi, mezzogiorno, minuti, orario, durata, nuovoId, pad, leggiRiga, linkGoogle, rigaGiorno, salvaGiorno, salvaImpostazioni } from "./vitadati";
+import { Ripeti } from "./ripeti";
+import { salvaRipetuta, cambiaRipeti, testoRipeti, GG, CAT, TINTA, categoria, senzaEmoji, ds, piu, lunediDi, mezzogiorno, minuti, orario, durata, nuovoId, pad, leggiRiga, linkGoogle, rigaGiorno, salvaGiorno, salvaImpostazioni } from "./vitadati";
 
 // La giornata (26 dic. 2026): una linea del tempo come l'app Structured, con Google Calendar, cose da fare e abitudini da spuntare.
 export const CSS = `
@@ -136,7 +137,7 @@ export function Giornata({ ctx, abitudini, onAbitudini }) {
 
   const evGiorno = cal.eventi.filter((e) => e.k === giorno);
   const tutto = evGiorno.filter((e) => e.t === "tutto il giorno");
-  const missioni = missioniDi(abitudini, evGiorno), valori = indice(d);
+  const missioni = missioniDi(abitudini, evGiorno, giorno, giorno < T ? R.gioco?.ids : null), valori = indice(d);
   const rigaV = (m) => valori.get(m.a.id + "|" + giorno);
   const fattaM = (m) => livello(m.a, rigaV(m)) > 0;
   // una fila sola: impegni del calendario, cose scritte qui e abitudini
@@ -145,9 +146,9 @@ export function Giornata({ ctx, abitudini, onAbitudini }) {
     const m = missioni.find((x) => x.ev?.id === e.id);
     return { id: e.id, cal: true, m, x: senzaEmoji(e.x), da, a, d: m && giorno <= T && giorno > "2026-12-26" ? fattaM(m) : !!calFatti[e.id], cat: categoria(e.x), luogo: e.luogo, note: e.note };
   }).concat(piano.filter((p) => p.t).map((p) => ({ ...p, da: minuti(p.t), a: Math.min(1440, minuti(p.t) + (p.dur || 30)), cat: p.cat || categoria(p.x) })))
-    .concat(missioni.filter((m) => !m.ev && m.a.ora).map((m) => ({ id: "m" + m.a.id, m, x: m.nome, da: m.da, a: m.da, d: fattaM(m), cat: categoria(m.nome) })))
+    .concat(missioni.filter((m) => !m.ev && m.a.ora).map((m) => ({ id: "m" + m.a.id, m, x: m.nome, da: m.da, a: Math.min(1440, m.da + (m.a.dur || 0)), d: fattaM(m), cat: m.a.cat || categoria(m.nome) })))
     .sort((a, b) => a.da - b.da || a.a - b.a);
-  const liberi = piano.filter((p) => !p.t).concat(missioni.filter((m) => !m.ev && !m.a.ora).map((m) => ({ id: "m" + m.a.id, m, x: m.nome, d: fattaM(m) })));
+  const liberi = piano.filter((p) => !p.t).concat(missioni.filter((m) => !m.ev && !m.a.ora).map((m) => ({ id: "m" + m.a.id, m, x: m.nome, d: fattaM(m), cat: m.a.cat || categoria(m.nome) })));
   const tot = voci.length + liberi.length, fatte = voci.concat(liberi).filter((v) => v.d).length;
 
   // missione e impegno del calendario sono la stessa cosa: segnarne uno segna l'altro
@@ -160,24 +161,47 @@ export function Giornata({ ctx, abitudini, onAbitudini }) {
   function metti(voce, giorni) {
     giorni.forEach((g) => salvaGiorno(ctx, g, { piano: [...(rigaGiorno(ctx, g).piano || []), { id: nuovoId(), d: false, ...voce }] }));
   }
-  function aggiungiRighe(righe) {
+  async function creaRipetuta(v, r, da) {
+    const rip = { ...r, dal: da };
+    const a = await salvaRipetuta(ctx, v, rip);
+    if (v.d && da <= T) salvaLivello(ctx, a, da, 2);
+    setAvviso({ t: `${v.x}: ${testoRipeti(rip).toLowerCase()}.` });
+  }
+  async function aggiungiRighe(righe) {
     // più righe sullo stesso giorno: si sommano prima di salvare
     const per = {}; const lette = righe.map((r) => leggiRiga(r, giorno, T));
-    lette.forEach((l) => l.giorni.forEach((g) => { (per[g] = per[g] || [...(rigaGiorno(ctx, g).piano || [])]).push({ id: nuovoId(), x: l.x, t: l.t, dur: 30, cat: categoria(l.x), d: false }); }));
+    // "palestra ogni lunedì 19" diventa un'abitudine che si ripete
+    for (const l of lette.filter((x) => x.ripeti)) await creaRipetuta({ x: l.x, t: l.t, dur: 30, cat: categoria(l.x) }, l.ripeti, giorno);
+    lette.filter((l) => !l.ripeti).forEach((l) => l.giorni.forEach((g) => { (per[g] = per[g] || [...(rigaGiorno(ctx, g).piano || [])]).push({ id: nuovoId(), x: l.x, t: l.t, dur: 30, cat: categoria(l.x), d: false }); }));
     Object.entries(per).forEach(([g, p]) => salvaGiorno(ctx, g, { piano: p }));
     const u = lette[0], altrove = Object.keys(per).filter((g) => g !== giorno).sort();
     const nomi = (l) => l.map((g) => `${GG[mezzogiorno(g).getDay()]} ${mezzogiorno(g).getDate()}`).join(", ");
     if (lette.length > 1) setAvviso({ t: `${lette.length} cose messe in ordine` });
+    else if (u.ripeti) return;
     else if (u.giorni.length > 1) setAvviso({ t: `Messo per ${nomi(u.giorni)}.`, url: linkGoogle({ x: u.x, k: u.giorni[0], t: u.t, giorni: u.dow }), l: "Ripeti ogni settimana" });
     else if (altrove.length) setAvviso({ t: `Messo ${nomi(altrove)}` });
   }
-  function salvaVoce(v, g0, g1) {
+  async function salvaVoce(v, g0, g1, rip) {
     const { nuova, ...voce } = v;
+    if (rip) { // da cosa singola a cosa che si ripete
+      await creaRipetuta(voce, rip, g1);
+      if (!nuova) salvaGiorno(ctx, g0, { piano: piano.filter((p) => p.id !== voce.id) });
+      return;
+    }
     if (g0 === g1 || nuova) {
       const base = (rigaGiorno(ctx, g1).piano || []).map((p, i) => ({ ...p, id: p.id || "v" + i }));
       salvaGiorno(ctx, g1, { piano: nuova ? [...base, voce] : base.map((p) => p.id === voce.id ? voce : p) });
     } else { metti({ ...voce, id: nuovoId() }, [g1]); salvaGiorno(ctx, g0, { piano: piano.filter((p) => p.id !== voce.id) }); }
   }
+
+  // abitudine: cambiarla, saltarla un giorno, non ripeterla più
+  async function cambiaAbitudine(a, v, rip) {
+    await salvaRipetuta(ctx, v, rip.passo > 1 && !rip.dal ? { ...rip, dal: giorno } : rip, a);
+    setAvviso({ t: `${v.x}: ${testoRipeti(rip).toLowerCase()}.` });
+  }
+  const togliDalGioco = (a) => { if (R.gioco?.ids) salvaGiorno(ctx, giorno, { gioco: { ids: R.gioco.ids.filter((i) => i !== a.id) } }); };
+  async function saltaAbitudine(a) { await cambiaRipeti(ctx, a, { salta: [...(a.ripeti?.salta || []), giorno] }); togliDalGioco(a); setAvviso({ t: "Saltata solo per questo giorno." }); }
+  async function fermaAbitudine(a) { await cambiaRipeti(ctx, a, { al: piu(giorno, -1) }); togliDalGioco(a); setAvviso({ t: "Non si ripete più. I giorni passati restano." }); }
 
   // rimaste indietro ieri
   const ieri = piu(T, -1), rimaste = giorno === T ? (rigaGiorno(ctx, ieri).piano || []).filter((p) => !p.d) : [];
@@ -287,7 +311,7 @@ export function Giornata({ ctx, abitudini, onAbitudini }) {
         </section>
       </div>
 
-      {apri && <SchedaVoce v={apri} segna={giorno <= T ? segna : null} liv={apri.m ? livello(apri.m.a, rigaV(apri.m)) : 0} onAbitudini={onAbitudini} giorno={giorno} onClose={() => setApri(null)} onSalva={salvaVoce} onTogli={(v) => salvaGiorno(ctx, giorno, { piano: piano.filter((p) => p.id !== v.id) })} />}
+      {apri && <SchedaVoce v={apri} segna={giorno <= T ? segna : null} liv={apri.m ? livello(apri.m.a, rigaV(apri.m)) : 0} onAbitudini={onAbitudini} giorno={giorno} onClose={() => setApri(null)} onSalva={salvaVoce} onCambia={cambiaAbitudine} onSalta={saltaAbitudine} onFerma={fermaAbitudine} onTogli={(v) => salvaGiorno(ctx, giorno, { piano: piano.filter((p) => p.id !== v.id) })} />}
       {avviso && <div className="avviso" role="status">{avviso.t}{avviso.url && <> <a href={avviso.url} target="_blank" rel="noreferrer">{avviso.l}</a></>}</div>}
     </div>
   );
@@ -378,33 +402,46 @@ function Quanto({ m, liv, segna, onClose }) {
   return <div style={{ display: "grid", gap: 8, margin: "14px 0" }}>{b(2, "Fatta", m.a.pieno || "Come da programma")}{b(1, "Fatta solo in parte", (m.a.minimo || "Almeno 5 minuti") + ". Vale lo stesso per la giornata")}</div>;
 }
 
-function SchedaVoce({ v, segna, liv, onAbitudini, giorno, onClose, onSalva, onTogli }) {
-  const [f, setF] = useState(() => { const { da, a, cal, m, ...r } = v; return { dur: 30, ...r }; });
+function SchedaVoce({ v, segna, liv, onAbitudini, giorno, onClose, onSalva, onTogli, onCambia, onSalta, onFerma }) {
+  const ab = v.m && !v.cal ? v.m.a : null; // abitudine: si apre con le stesse caselle
+  const [rip, setRip] = useState(ab ? { ogni: "giorno", ...ab.ripeti } : null);
+  const [modifica, setModifica] = useState(false), [lavoro, setLavoro] = useState(false);
+  const fai = async (f) => { if (lavoro) return; setLavoro(true); try { await f(); onClose(); } catch { setLavoro(false); } };
+  const [f, setF] = useState(() => { if (ab) return { x: ab.nome, t: ab.ora || "", dur: ab.dur, cat: ab.cat || v.cat, note: ab.note || "" }; const { da, a, cal, m, ...r } = v; return { dur: 30, ...r }; });
   const [g, setG] = useState(giorno);
   const s = (k) => (x) => setF((o) => ({ ...o, [k]: x }));
   const quanto = v.m && segna && <Quanto m={v.m} liv={liv} segna={segna} onClose={onClose} />;
-  if (v.m && !v.cal) return <Modal title={v.x} onClose={onClose}>
-    <div style={{ fontSize: 15 }}>{v.da != null ? `Ogni giorno alle ${orario(v.da)}` : "Ogni giorno, quando vuoi"}</div>{quanto}
-    <Btn variant="link" onClick={() => { onClose(); onAbitudini(); }}>Modifica le abitudini</Btn>
+  if (ab && !modifica) return <Modal title={v.x} onClose={onClose}>
+    <div style={{ fontSize: 15, lineHeight: 1.5 }}>{testoRipeti(ab.ripeti)}{v.da != null ? ` alle ${orario(v.da)}` : ", quando vuoi"}</div>
+    {ab.note && <div style={{ whiteSpace: "pre-wrap", fontSize: 14.5, lineHeight: 1.5, marginTop: 8, overflowWrap: "anywhere" }}>{ab.note}</div>}{quanto}
+    <div style={{ display: "grid", gap: 8, marginTop: 14 }}>
+      <Btn variant="soft" style={{ minHeight: 46 }} onClick={() => setModifica(true)}>Modifica nome, orario e giorni</Btn>
+      <Btn variant="soft" style={{ minHeight: 46 }} disabled={lavoro} onClick={() => fai(() => onSalta(ab))}>Salta solo questo giorno</Btn>
+      <Btn variant="link" style={{ minHeight: 44 }} disabled={lavoro} onClick={() => confirm(`"${ab.nome}" non si ripete più da questo giorno? Quello che hai già segnato prima resta.`) && fai(() => onFerma(ab))}>Non ripetere più</Btn>
+    </div>
   </Modal>;
   if (v.cal) return <Modal title={v.x} onClose={onClose}>
     <div style={{ fontSize: 15, lineHeight: 1.5 }}>{orario(v.da)}–{orario(v.a)}{v.luogo && <><br /><a href={"https://maps.google.com/?q=" + encodeURIComponent(v.luogo)} target="_blank" rel="noreferrer">{v.luogo}</a></>}</div>{quanto}
     {v.note && <div style={{ whiteSpace: "pre-wrap", fontSize: 14.5, lineHeight: 1.5, marginTop: 12, overflowWrap: "anywhere" }}>{v.note}</div>}
     <p style={{ fontSize: 13, color: C.slate }}>Arriva da Google Calendar: ora e nome si cambiano lì.</p>
+    {v.m && <div style={{ marginBottom: 12 }}><Btn variant="link" onClick={() => { onClose(); onAbitudini(); }}>Modifica le abitudini</Btn></div>}
     <a href={`https://calendar.google.com/calendar/r/day/${giorno.split("-").map(Number).join("/")}`} target="_blank" rel="noreferrer" style={{ fontWeight: 600, fontSize: 14 }}>Apri Google Calendar</a>
   </Modal>;
   const cat = f.cat || categoria(f.x || "");
   const chip = (on, c = C.text) => ({ border: 0, borderRadius: 999, padding: "10px 14px", fontSize: 13.5, fontWeight: 550, background: on ? c : C.soft, color: on ? (c === C.text ? C.su : "#fff") : C.text });
-  const ok = () => { if (!f.x.trim()) return alert("Scrivi cosa devi fare"); onSalva({ ...f, x: f.x.trim(), cat }, giorno, g); onClose(); };
-  return <Modal title={v.nuova ? "Nuova cosa da fare" : "Modifica"} onClose={onClose}>
+  const ok = () => { if (!f.x.trim()) return alert("Scrivi cosa devi fare"); const voce = { ...f, x: f.x.trim(), cat }; if (rip?.al && rip.al < (rip.dal || g)) return alert("La data di fine viene prima dell’inizio"); fai(() => ab ? onCambia(ab, voce, rip) : onSalva(voce, giorno, g, rip)); };
+  return <Modal title={v.nuova ? "Nuova cosa da fare" : ab ? "Modifica abitudine" : "Modifica"} onClose={onClose}>
     <div style={{ display: "grid", gap: 14 }}>
       <Field label="Cosa" value={f.x} onChange={s("x")} placeholder="Es. Sopralluogo via Appia" />
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}><Field label="Giorno" type="date" value={g} onChange={(x) => x && setG(x)} /><Field label="Ora (vuota = senza orario)" type="time" value={f.t} onChange={s("t")} /></div>
+      <div style={{ display: "grid", gridTemplateColumns: ab && !rip.dal ? "minmax(0,1fr)" : "minmax(0,1fr) minmax(0,1fr)", gap: 10 }}>
+        {!ab ? <Field label={rip ? "Comincia il" : "Giorno"} type="date" value={g} onChange={(x) => x && setG(x)} /> : rip.dal && <Field label="Comincia il" type="date" value={rip.dal} onChange={(x) => x && setRip((r) => ({ ...r, dal: x }))} />}
+        <Field label="Ora (se serve)" type="time" value={f.t} onChange={s("t")} /></div>
+      <Ripeti v={rip} g={rip?.dal || g} on={setRip} senzaMai={!!ab} />
       {f.t && <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{[15, 30, 45, 60, 90, 120, 180, 240].map((m) => <button key={m} onClick={() => s("dur")(m)} style={chip(f.dur === m)}>{durata(m)}</button>)}</div>}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{Object.entries(CAT).map(([k, x]) => <button key={k} onClick={() => s("cat")(k)} style={chip(cat === k, x.c)}>{x.n}</button>)}</div>
       <Field label="Note" area={2} value={f.note} onChange={s("note")} />
-      {f.x.trim() && <a href={linkGoogle({ x: f.x, k: g, t: f.t, dur: f.dur, note: f.note })} target="_blank" rel="noreferrer" style={{ fontSize: 14, fontWeight: 600 }}>Copia su Google Calendar</a>}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>{v.nuova ? <span /> : <Btn variant="link" onClick={() => { onTogli(v); onClose(); }}>Elimina</Btn>}<div style={{ display: "flex", gap: 8 }}><Btn variant="soft" onClick={onClose}>Annulla</Btn><Btn onClick={ok}>Salva</Btn></div></div>
+      {f.x.trim() && <a href={linkGoogle({ x: f.x, k: g, t: f.t, dur: f.dur || 30, note: f.note, ripeti: rip })} target="_blank" rel="noreferrer" style={{ fontSize: 14, fontWeight: 600 }}>Copia su Google Calendar</a>}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>{v.nuova || ab ? <span /> : <Btn variant="link" onClick={() => { onTogli(v); onClose(); }}>Elimina</Btn>}<div style={{ display: "flex", gap: 8 }}><Btn variant="soft" onClick={onClose}>Annulla</Btn><Btn onClick={ok} disabled={lavoro}>Salva</Btn></div></div>
     </div>
   </Modal>;
 }

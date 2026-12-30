@@ -6,7 +6,7 @@ import { Faccia } from "./giornata";
 import { partita, salvaLivello } from "./gioco";
 import { AnnoPuntini } from "./tracker";
 import { Rituale } from "./rituale";
-import { GG, pad, piu, mezzogiorno, quanto, rigaGiorno, salvaGiorno } from "./vitadati";
+import { vale, GG, pad, piu, mezzogiorno, quanto, rigaGiorno, salvaGiorno } from "./vitadati";
 
 // Il quaderno del mese (26 dic. 2026, dal diario a quadretti mandato da Fabio): a sinistra una riga al giorno,
 // a destra le crocette delle abitudini e le linee di stress, umore e pagine. Ogni riga è un quadretto.
@@ -27,10 +27,12 @@ const CSS = `
 `;
 const G_INIZIO = 1; // quadretti prima delle abitudini (numero del giorno)
 
-export function Quaderno({ ctx, abitudini }) {
+export function Quaderno({ ctx, abitudini: tutte }) {
   const { d, giorno, setGiorno, mobile } = ctx;
   const T = oggi(), mese = giorno.slice(0, 7), [y, m] = mese.split("-").map(Number);
   const nG = new Date(y, m, 0).getDate(), giorni = Array.from({ length: nG }, (_, i) => `${mese}-${pad(i + 1)}`);
+  // solo le abitudini di questo mese
+  const abitudini = tutte.filter((a) => giorni.some((g) => vale(a, g)) || d.vita_valori.some((v) => v.abitudine_id === a.id && v.giorno.startsWith(mese)));
   const sposta = (n) => { const x = new Date(y, m - 1 + n, 1, 12), k = `${x.getFullYear()}-${pad(x.getMonth() + 1)}`; setGiorno(k === T.slice(0, 7) ? T : k + "-01"); };
   const box = useRef(null), [q, setQ] = useState(20), qs = mobile ? 21 : q; // sul telefono le due pagine sono una sotto l'altra
   const nA = abitudini.length, largo = G_INIZIO + nA + 9; // stress 2 + umore 2 + pagine 3 + margini
@@ -82,7 +84,7 @@ export function Quaderno({ ctx, abitudini }) {
             {giorni.map((g, i) => <div key={g} className={"r" + (g === T ? " oggi" : "")}>
               <button className="n" style={{ width: q, height: q }} onClick={() => setGiorno(g)} aria-label={`Vai al ${i + 1}`}>{i + 1}</button>
               {abitudini.map((a) => { const v = quanto(a, val(a, g)); return <button key={a.id} className="c" disabled={g > T} aria-pressed={v >= 1} aria-label={`${a.nome}, giorno ${i + 1}`} style={{ opacity: 1 }}
-                onClick={() => salvaLivello(ctx, a, g, v >= 1 ? 0 : 2)}>{v > 0 && <Croce piena={v >= 1} seme={i * 7 + a.id} s={q * .66} />}</button>; })}
+                onClick={() => salvaLivello(ctx, a, g, v >= 1 ? 0 : 2)}>{v > 0 && <Croce piena={v >= 1} seme={i * 7 + a.id} s={q * .66} />}{!v && !vale(a, g) && <span aria-hidden style={{ width: q * .3, height: 1.5, background: "#b9b3a6" }} />}</button>; })}
               {["stress", "umore"].map((k, j) => <span key={k} style={{ position: "absolute", left: ((j ? xU : xS) - .5) * q, width: q * 3, display: "flex", zIndex: 1 }}>{[1, 2, 3].map((n) => <button key={n} className="c" disabled={g > T} style={{ opacity: 1 }} aria-label={`${k} ${n}, giorno ${i + 1}`} onClick={() => salvaGiorno(ctx, g, { [k]: righe[i][k] === n ? null : n })} />)}</span>)}
             </div>)}
             <svg width={largo * q} height={nG * q} style={{ position: "absolute", left: 0, top: 0, pointerEvents: "none" }} aria-hidden>
@@ -94,10 +96,10 @@ export function Quaderno({ ctx, abitudini }) {
         </div>
       </section>
     </div>
-    <p className="mut" style={{ margin: "10px 4px 16px" }}>Croce: fatta intera. Una barra sola: il minimo. Quello che segni in Giornata arriva qui da solo.</p>
+    <p className="mut" style={{ margin: "10px 4px 16px" }}>Croce: fatta intera. Una barra sola: il minimo. Trattino: quel giorno non è in programma. Quello che segni in Giornata arriva qui da solo.</p>
     <AnnoPuntini anno={anno} setAnno={setAnno} colore={colore} fila={P.serie} giorno={giorno} onGiorno={setGiorno} />
     <button className="link" style={{ marginTop: 10, minHeight: 44 }} onClick={() => setAltro(!altro)}>{altro ? "Nascondi serie e andamento" : "Vedi serie e andamento"}</button>
-    {altro && <Rituale ctx={ctx} abitudini={abitudini} />}
+    {altro && <Rituale ctx={ctx} abitudini={tutte} />}
   </>;
 }
 

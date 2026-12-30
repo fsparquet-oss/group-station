@@ -33,3 +33,6 @@ a{color:inherit}
 @keyframes gsSu{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
 @media(max-width:859px){.gs-velo{align-items:flex-end;padding:0;overflow:hidden}.gs-foglio{max-width:none!important;border-radius:28px 28px 0 0;padding:20px 18px calc(24px + env(safe-area-inset-bottom));max-height:92dvh;overflow-y:auto;overscroll-behavior:contain}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* iPhone: data e ora hanno una larghezza loro e si montavano una sull'altra */
+.gs-foglio label{min-width:0}
+input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;min-height:46px}

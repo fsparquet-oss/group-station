@@ -6,6 +6,8 @@ import { AnalisiSoldi, BachecaSpunti, SpeseFisse } from "./soldi";
 import { PianoBibbia } from "./bibbia";
 import { Giornata, Ruota, CSS } from "./giornata";
 import { Quaderno } from "./quaderno";
+import { Ripeti } from "./ripeti";
+import { testoRipeti } from "./vitadati";
 import { Salute } from "./salute";
 
 // La mia vita: abitudini di ogni giorno, buste di risparmio e obiettivi personali. Visibile solo a Fabio.
@@ -159,14 +161,17 @@ function ModificaObVita({ ctx, o, onClose }) {
 
 function GestisciAbitudini({ ctx, onClose }) {
   const lista = ctx.d.vita_abitudini;
-  const [nuova, setNuova] = useState({ area: "Vita con Dio", tipo: "check", nome: "", unita: "", obiettivo: "" });
-  const togli = async (a) => { if (!confirm(`Togliere "${a.nome}"?`)) return; await elimina("gs_vita_abitudini", a.id); await ctx.ricarica(); };
+  const [nuova, setNuova] = useState({ area: "Vita con Dio", tipo: "check", nome: "", unita: "", obiettivo: "", ora: "", ripeti: { ogni: "giorno" } });
+  const [apri, setApri] = useState(null); // { id, r }: abitudine di cui si cambiano i giorni
+  const pulito = ({ scelti, ...r }) => r.passo > 1 && !r.dal ? { ...r, dal: oggi() } : r;
+  const salvaGiorni = async () => { await salva("gs_vita_abitudini", { id: apri.id, ripeti: pulito(apri.r) }); setApri(null); await ctx.ricarica(); };
+  const togli = async (a) => { if (!confirm(`Togliere "${a.nome}"? Si cancella anche tutto quello che hai segnato. Per fermarla e tenere la storia usa "Cambia" e metti "Fino al…".`)) return; await elimina("gs_vita_abitudini", a.id); await ctx.ricarica(); };
   const cambia = async (a, k, v) => { if ((a[k] || "") === v) return; await salva("gs_vita_abitudini", { id: a.id, [k]: v || null }); await ctx.ricarica(); };
   const campoMis = { width: "100%", minWidth: 0, border: "none", borderRadius: 10, background: C.card, color: C.text, padding: "9px 10px", fontSize: 16 };
   const aggiungi = async () => {
     if (!nuova.nome.trim()) return;
-    await salva("gs_vita_abitudini", { area: nuova.area, tipo: nuova.tipo, nome: nuova.nome.trim(), minimo: nuova.minimo?.trim() || null, unita: nuova.tipo === "numero" ? nuova.unita || null : null, obiettivo: nuova.tipo === "numero" && nuova.obiettivo !== "" ? Number(nuova.obiettivo) : null, ordine: lista.length + 1 });
-    setNuova((x) => ({ ...x, nome: "", minimo: "", unita: "", obiettivo: "" })); await ctx.ricarica();
+    await salva("gs_vita_abitudini", { area: nuova.area, tipo: nuova.tipo, nome: nuova.nome.trim(), ora: nuova.ora || null, ripeti: { ...pulito(nuova.ripeti), dal: oggi() }, minimo: nuova.minimo?.trim() || null, unita: nuova.tipo === "numero" ? nuova.unita || null : null, obiettivo: nuova.tipo === "numero" && nuova.obiettivo !== "" ? Number(nuova.obiettivo) : null, ordine: lista.length + 1 });
+    setNuova((x) => ({ ...x, nome: "", minimo: "", unita: "", obiettivo: "", ora: "", ripeti: { ogni: "giorno" } })); await ctx.ricarica();
   };
   return (
     <Modal title="Le mie abitudini" onClose={onClose} wide>
@@ -178,6 +183,10 @@ function GestisciAbitudini({ ctx, onClose }) {
               <input type="time" defaultValue={a.ora || ""} aria-label={`Ora di ${a.nome}`} onBlur={(e) => cambia(a, "ora", e.target.value)} style={campoMis} />
               <input defaultValue={a.minimo || ""} placeholder="Versione minima" aria-label={`Versione minima di ${a.nome}`} onBlur={(e) => cambia(a, "minimo", e.target.value.trim())} style={campoMis} />
             </div>
+            {apri?.id === a.id ? <div style={{ background: C.card, borderRadius: 14, padding: 12, marginTop: 8 }}>
+              <Ripeti v={apri.r} g={oggi()} on={(r) => setApri({ id: a.id, r })} senzaMai />
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 12 }}><Btn variant="soft" onClick={() => setApri(null)}>Annulla</Btn><Btn onClick={salvaGiorni}>Salva giorni</Btn></div>
+            </div> : <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginTop: 6 }}><span style={{ fontSize: 13.5, color: C.slate }}>{testoRipeti(a.ripeti)}</span><Btn variant="link" small style={{ minHeight: 40 }} onClick={() => setApri({ id: a.id, r: { ogni: "giorno", ...a.ripeti } })}>Cambia</Btn></div>}
           </div>
         ))}
       </div>
@@ -187,9 +196,11 @@ function GestisciAbitudini({ ctx, onClose }) {
         <Field label="Tipo" value={nuova.tipo} onChange={(v) => setNuova((x) => ({ ...x, tipo: v }))} options={[{ value: "check", label: "Spunta" }, { value: "numero", label: "Numero" }]} />
         <Field label="Cosa" value={nuova.nome} onChange={(v) => setNuova((x) => ({ ...x, nome: v }))} placeholder="Es. Parlato di Dio con qualcuno" />
         <Field label="Versione minima" value={nuova.minimo} onChange={(v) => setNuova((x) => ({ ...x, minimo: v }))} placeholder="Es. 5 minuti" />
+        <Field label="Ora (se serve)" type="time" value={nuova.ora} onChange={(v) => setNuova((x) => ({ ...x, ora: v }))} />
         {nuova.tipo === "numero" && <Field label="Unità" value={nuova.unita} onChange={(v) => setNuova((x) => ({ ...x, unita: v }))} placeholder="min, pagine…" />}
         {nuova.tipo === "numero" && <Field label="Obiettivo" type="number" value={nuova.obiettivo} onChange={(v) => setNuova((x) => ({ ...x, obiettivo: v }))} />}
       </div>
+      <div style={{ marginTop: 12 }}><Ripeti v={nuova.ripeti} g={oggi()} on={(r) => setNuova((x) => ({ ...x, ripeti: r }))} senzaMai /></div>
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 16 }}><Btn variant="soft" onClick={onClose}>Chiudi</Btn><Btn onClick={aggiungi}>Aggiungi</Btn></div>
     </Modal>
   );
