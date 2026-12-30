@@ -164,12 +164,12 @@ export function PaginaCruscotto({ ctx }) {
           {attive.map((c) => {
             const di = (d.spese || []).filter((s) => s.azienda_id === c.az.id && s.data === oggi() && s.tipo !== "nessuna"), tot = di.reduce((t, s) => t + Number(s.importo), 0);
             return (
-              <div key={c.az.id} style={{ display: "flex", alignItems: "center", gap: 7, background: c.aggiornataOggi ? "rgba(47,125,79,.1)" : C.soft, borderRadius: 999, padding: "6px 8px 6px 10px", fontSize: 13 }}>
+              <div key={c.az.id} style={{ display: "flex", alignItems: "center", gap: 7, background: c.aggiornataOggi ? "color-mix(in srgb, var(--green) 14%, transparent)" : C.soft, borderRadius: 999, padding: "6px 8px 6px 10px", fontSize: 13 }}>
                 <span style={{ width: 9, height: 9, borderRadius: "50%", background: c.aggiornataOggi ? C.green : C.red }} />
                 <span style={{ fontWeight: 500 }}>{c.az.nome}</span>
                 {c.aggiornataOggi && <span style={{ color: C.grey }}>{di.length ? `${di.length} ${di.length === 1 ? "spesa" : "spese"} · ${euroC(tot)}` : "nessuna spesa"}</span>}
-                {puoScrivere(c.az.id) && <button onClick={() => setNuova({ az: c.az.id, data: oggi() })} style={{ border: "none", borderRadius: 999, background: C.text, color: "#fff", fontSize: 11.5, fontWeight: 600, padding: "4px 10px" }}>{di.length ? "+ altra" : "+ spesa"}</button>}
-                {!c.aggiornataOggi && puoScrivere(c.az.id) && <button onClick={() => segnaNessuna(c.az)} style={{ border: "none", borderRadius: 999, background: "rgba(0,0,0,.06)", fontSize: 11.5, padding: "4px 10px" }}>nessuna</button>}
+                {puoScrivere(c.az.id) && <button onClick={() => setNuova({ az: c.az.id, data: oggi() })} style={{ border: "none", borderRadius: 999, background: C.text, color: C.su, fontSize: 11.5, fontWeight: 600, padding: "4px 10px" }}>{di.length ? "+ altra" : "+ spesa"}</button>}
+                {!c.aggiornataOggi && puoScrivere(c.az.id) && <button onClick={() => segnaNessuna(c.az)} style={{ border: "none", borderRadius: 999, background: C.card2, fontSize: 11.5, padding: "4px 10px" }}>nessuna</button>}
               </div>
             );
           })}
@@ -266,8 +266,8 @@ function CostiFissi({ ctx, mese, az, onClose, onApri }) {
 // ——— Tabelle stile Excel (21 dic. 2026: Fabio le vuole "più come Excel, ma meglio") ———
 const tab = { width: "100%", borderCollapse: "separate", borderSpacing: 0, fontSize: 13, fontVariantNumeric: "tabular-nums" };
 const cella = { padding: "7px 12px", borderBottom: `1px solid ${C.line}`, borderRight: `1px solid ${C.line}`, whiteSpace: "nowrap", textAlign: "right" };
-const cellaLab = { ...cella, textAlign: "left", position: "sticky", left: 0, background: "rgba(250,247,243,.97)", zIndex: 1, fontWeight: 500, minWidth: 190 };
-const intest = { ...cella, background: C.text, color: "#fff", fontWeight: 600, fontSize: 12.5, borderBottom: "none", borderRight: "1px solid rgba(255,255,255,.12)" };
+const cellaLab = { ...cella, textAlign: "left", position: "sticky", left: 0, background: C.card, zIndex: 1, fontWeight: 500, minWidth: 190 };
+const intest = { ...cella, background: C.text, color: C.su, fontWeight: 600, fontSize: 12.5, borderBottom: "none", borderRight: "1px solid rgba(255,255,255,.12)" };
 const inputXls = { width: "100%", border: "none", background: "transparent", font: "inherit", color: C.text, outline: "none", padding: 0, fontVariantNumeric: "tabular-nums" };
 
 function scaricaCsv(nome, righe) {
@@ -287,7 +287,7 @@ function MargineCella({ ctx, c }) {
     await salva("gs_aziende", { id: c.az.id, margine_pct: n }); ctx.ricarica();
   };
   return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: 3, background: v === "" ? "rgba(140,11,15,.08)" : "rgba(254,127,45,.12)", borderRadius: 6, padding: "1px 6px" }} title="Margine stimato: scrivilo e premi Invio">
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 3, background: v === "" ? "color-mix(in srgb, var(--red) 14%, transparent)" : "rgba(254,127,45,.12)", borderRadius: 6, padding: "1px 6px" }} title="Margine stimato: scrivilo e premi Invio">
       <input value={v} onChange={(e) => setV(e.target.value)} onBlur={salvaM} onKeyDown={(e) => e.key === "Enter" && e.target.blur()} placeholder="es. 40" inputMode="decimal" style={{ ...inputXls, width: 42, textAlign: "right" }} />%
       <span style={{ color: C.grey, fontSize: 11 }}>stimato</span>
     </span>
@@ -368,20 +368,20 @@ function TabellaConti({ ctx, conti, isMese, da, a, titolo, onFissi }) {
           </thead>
           <tbody>
             {R.map((r, i) => r.sez ? (
-              <tr key={i}><td colSpan={conti.length + 2} style={{ ...cella, textAlign: "left", position: "static", background: "rgba(0,0,0,.045)", fontSize: 10.5, fontWeight: 700, letterSpacing: 1.2, textTransform: "uppercase", color: C.slate, padding: "6px 12px" }}>{r.sez}</td></tr>
+              <tr key={i}><td colSpan={conti.length + 2} style={{ ...cella, textAlign: "left", position: "static", background: C.card2, fontSize: 10.5, fontWeight: 700, letterSpacing: 1.2, textTransform: "uppercase", color: C.slate, padding: "6px 12px" }}>{r.sez}</td></tr>
             ) : (
               <tr key={i} style={{ background: r.evid ? "rgba(254,127,45,.07)" : undefined }}>
-                <td style={{ ...cellaLab, ...(ctx.mobile ? { minWidth: 120, maxWidth: 140, whiteSpace: "normal", lineHeight: 1.25 } : {}), paddingLeft: r.rientro ? (ctx.mobile ? 18 : 26) : 12, fontWeight: r.forte ? 700 : r.rientro ? 400 : 500, color: r.rientro ? C.slate : C.text, background: r.evid ? "rgba(253,240,230,.98)" : cellaLab.background }}>{r.label}</td>
+                <td style={{ ...cellaLab, ...(ctx.mobile ? { minWidth: 120, maxWidth: 140, whiteSpace: "normal", lineHeight: 1.25 } : {}), paddingLeft: r.rientro ? (ctx.mobile ? 18 : 26) : 12, fontWeight: r.forte ? 700 : r.rientro ? 400 : 500, color: r.rientro ? C.slate : C.text, background: r.evid ? "color-mix(in srgb, var(--orange) 16%, var(--card))" : cellaLab.background }}>{r.label}</td>
                 {conti.map((c) => (
                   <td key={c.az.id} onClick={r.clic && ctx.puoScrivere(c.az.id) ? () => onFissi(c.az) : undefined} title={r.clic ? "Apri i costi fissi" : undefined} style={{ ...cella, fontWeight: r.forte ? 700 : 400, cursor: r.clic && ctx.puoScrivere(c.az.id) ? "pointer" : "default" }}>{valCella(r, c)}</td>
                 ))}
-                <td style={{ ...cella, borderRight: "none", background: "rgba(140,11,15,.05)", fontWeight: r.forte ? 700 : 500 }}>{valTot(r)}</td>
+                <td style={{ ...cella, borderRight: "none", background: C.card2, fontWeight: r.forte ? 700 : 500 }}>{valTot(r)}</td>
               </tr>
             ))}
             <tr>
               <td style={{ ...cellaLab, borderBottom: "none", color: C.grey, fontWeight: 400, fontSize: 12 }}>Costi fissi</td>
               {conti.map((c) => <td key={c.az.id} style={{ ...cella, borderBottom: "none" }}>{ctx.puoScrivere(c.az.id) && <button onClick={() => onFissi(c.az)} style={{ border: "none", background: "none", color: C.red, fontSize: 12, fontWeight: 600, padding: 0 }}>+ modifica</button>}</td>)}
-              <td style={{ ...cella, borderBottom: "none", borderRight: "none", background: "rgba(140,11,15,.05)" }} />
+              <td style={{ ...cella, borderBottom: "none", borderRight: "none", background: C.card2 }} />
             </tr>
           </tbody>
         </table>
@@ -468,7 +468,7 @@ function TabellaSpese({ ctx, giorno, spese, aziende, titolo, onApri }) {
                 <td style={nuova}><input value={f.descrizione} onChange={set("descrizione")} onKeyDown={invio} placeholder="nome…" style={{ ...inputXls, minWidth: 140 }} /></td>
                 <td style={nuova}><input type="date" value={f.da_pagare_il} onChange={set("da_pagare_il")} style={{ ...inputXls, width: 120 }} /></td>
                 <td style={{ ...nuova, textAlign: "right" }}><input ref={refImporto} value={f.importo} onChange={set("importo")} onKeyDown={invio} placeholder="€ 0" inputMode="decimal" style={{ ...inputXls, width: 90, textAlign: "right", fontWeight: 600 }} /></td>
-                <td style={{ ...nuova, borderRight: "none" }}><button onClick={aggiungi} title="Aggiungi (Invio)" style={{ border: "none", borderRadius: 999, background: C.text, color: "#fff", fontSize: 12, fontWeight: 600, padding: "4px 10px" }}>↵</button></td>
+                <td style={{ ...nuova, borderRight: "none" }}><button onClick={aggiungi} title="Aggiungi (Invio)" style={{ border: "none", borderRadius: 999, background: C.text, color: C.su, fontSize: 12, fontWeight: 600, padding: "4px 10px" }}>↵</button></td>
               </tr>
             )}
             {vis.length === 0 && <tr><td colSpan={8} style={{ ...cella, textAlign: "center", color: C.grey, borderRight: "none", padding: 18 }}>Nessuna spesa in questo periodo. Scrivi l'importo nella riga arancione e premi Invio.</td></tr>}
@@ -483,7 +483,7 @@ function TabellaSpese({ ctx, giorno, spese, aziende, titolo, onApri }) {
                   <td style={{ ...cella, textAlign: "left", minWidth: 140 }}>{puo ? <input key={s.id + (s.descrizione || "")} defaultValue={s.descrizione || ""} onBlur={(e) => cambia(s, "descrizione", e.target.value)} onKeyDown={(e) => e.key === "Enter" && e.target.blur()} style={{ ...inputXls, color: C.slate }} /> : s.descrizione}</td>
                   <td style={{ ...cella, textAlign: "left" }}>{pagata(s) ? <span style={{ color: C.green }}>✓ pagata</span> : puo ? <input type="date" key={s.id + (s.da_pagare_il || "")} defaultValue={s.da_pagare_il || ""} onBlur={(e) => cambia(s, "da_pagare_il", e.target.value)} style={{ ...inputXls, width: 120, color: s.da_pagare_il ? C.text : C.grey }} /> : s.da_pagare_il ? breve(s.da_pagare_il) : "—"}</td>
                   <td style={{ ...cella, fontWeight: 600 }}>{puo ? <input key={s.id + "-" + s.importo} defaultValue={String(Math.round(Number(s.importo) * 100) / 100).replace(".", ",")} onBlur={(e) => cambia(s, "importo", e.target.value)} onKeyDown={(e) => e.key === "Enter" && e.target.blur()} inputMode="decimal" style={{ ...inputXls, width: 90, textAlign: "right", fontWeight: 600 }} /> : euroC(s.importo)}</td>
-                  <td style={{ ...cella, borderRight: "none", textAlign: "center", padding: "7px 6px" }}>{puo && <button title="Modifica" aria-label="Modifica" onClick={() => onApri(s)} style={{ border: "none", borderRadius: 999, background: "rgba(0,0,0,.06)", fontSize: 13, padding: "3px 7px" }}>✎</button>}{puo && <button title="Elimina" onClick={async () => { if (!confirm("Eliminare questa spesa?")) return; await elimina("gs_spese", s.id); ctx.ricarica(); }} style={{ border: "none", background: "none", color: C.grey }}>✕</button>}</td>
+                  <td style={{ ...cella, borderRight: "none", textAlign: "center", padding: "7px 6px" }}>{puo && <button title="Modifica" aria-label="Modifica" onClick={() => onApri(s)} style={{ border: "none", borderRadius: 999, background: C.card2, fontSize: 13, padding: "3px 7px" }}>✎</button>}{puo && <button title="Elimina" onClick={async () => { if (!confirm("Eliminare questa spesa?")) return; await elimina("gs_spese", s.id); ctx.ricarica(); }} style={{ border: "none", background: "none", color: C.grey }}>✕</button>}</td>
                 </tr>
               );
             })}

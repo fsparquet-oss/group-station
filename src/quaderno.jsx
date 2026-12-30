@@ -11,7 +11,7 @@ import { GG, pad, piu, mezzogiorno, quanto, rigaGiorno, salvaGiorno } from "./vi
 // Il quaderno del mese (26 dic. 2026, dal diario a quadretti mandato da Fabio): a sinistra una riga al giorno,
 // a destra le crocette delle abitudini e le linee di stress, umore e pagine. Ogni riga è un quadretto.
 const CSS = `
-.qd{font-family:"Patrick Hand",cursive;color:#23211f;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px;filter:drop-shadow(0 16px 30px rgba(80,55,30,.16))}
+.qd{font-family:"Patrick Hand",cursive;color:#23211f;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px;filter:none}
 .qd .pg{--q:22px;background-color:#fbf8f0;background-image:linear-gradient(#d9d5ca 1px,transparent 1px),linear-gradient(90deg,#d9d5ca 1px,transparent 1px);background-size:var(--q) var(--q);overflow:hidden;padding-bottom:var(--q)}
 .qd .sx{border-radius:20px 4px 4px 20px;box-shadow:inset -22px 0 26px -20px rgba(60,40,20,.28)}.qd .dx{border-radius:4px 20px 20px 4px;box-shadow:inset 22px 0 26px -20px rgba(60,40,20,.28);overflow-x:auto}
 @media(max-width:1080px){.qd{grid-template-columns:minmax(0,1fr);gap:14px}.qd .sx,.qd .dx{border-radius:18px;box-shadow:none}}
@@ -49,7 +49,7 @@ export function Quaderno({ ctx, abitudini }) {
 
   // anno a puntini
   const P = partita(d, T);
-  const colore = (g) => { const x = P.g.get(g); return g > T ? "rgba(0,0,0,.035)" : !x ? "rgba(0,0,0,.09)" : x.e === 2 ? "#8c0b0f" : x.e ? "#d9a566" : x.fatte ? "rgba(140,11,15,.22)" : "rgba(0,0,0,.09)"; };
+  const colore = (g) => { const x = P.g.get(g); return g > T ? "var(--card2)" : !x ? "var(--soft)" : x.e === 2 ? "var(--red)" : x.e ? "#d9a566" : x.fatte ? "color-mix(in srgb, var(--red) 32%, transparent)" : "var(--soft)"; };
   const [anno, setAnno] = useState(y); useEffect(() => setAnno(y), [y]);
   const [altro, setAltro] = useState(false);
 

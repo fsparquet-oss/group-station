@@ -46,7 +46,7 @@ export const coloreScad = (s) => s.giorni < 0 ? C.red : s.giorni <= (s.avviso_gi
 export const testoGiorni = (g) => g < 0 ? `scaduta da ${-g} gg` : g === 0 ? "oggi" : `tra ${g} gg`;
 
 // ─────────────────────────────────────────── HOME DEL GRUPPO
-const sfondoPunti = { backgroundColor: C.text, backgroundImage: "radial-gradient(rgba(255,255,255,.09) 1px, transparent 1.2px)", backgroundSize: "9px 9px" };
+const sfondoPunti = { backgroundColor: C.dark, backgroundImage: "radial-gradient(rgba(255,255,255,.09) 1px, transparent 1.2px)", backgroundSize: "9px 9px" };
 const valoreKpi = (d, k, sett) => d.kpi_valori.find((v) => v.kpi_id === k.id && v.settimana === sett)?.valore;
 const sommaKpi = (d, filtro, sett) => { const vals = d.kpi.filter(filtro).map((k) => valoreKpi(d, k, sett)).filter((v) => v != null); return vals.length ? vals.reduce((s, v) => s + Number(v), 0) : null; };
 
@@ -133,9 +133,9 @@ export function Home({ ctx }) {
               {kpi.length > 0 ? <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>{kpi.slice(0, 4).map((k) => <TileKpi key={k.id} k={k} v={valoreKpi(d, k, sett)} small />)}</div>
                 : <div style={{ fontSize: 13, color: C.grey }}>{a.descrizione}</div>}
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 12 }}>
-                {vuoti > 0 && <Chip color={C.amber} bg="#fbf0dc">{vuoti} da compilare</Chip>}
+                {vuoti > 0 && <Chip color={C.amber} bg="color-mix(in srgb, var(--amber) 16%, transparent)">{vuoti} da compilare</Chip>}
                 {vuote > 0 && <Chip>{vuote} ruoli da coprire</Chip>}
-                {sc > 0 && <Chip color={C.red} bg="#f8e3e3">{sc} scadenze vicine</Chip>}
+                {sc > 0 && <Chip color={C.red} bg="color-mix(in srgb, var(--red) 14%, transparent)">{sc} scadenze vicine</Chip>}
                 {ob > 0 && <Chip>{ob} obiettivi aperti</Chip>}
               </div>
             </Card>
@@ -177,7 +177,7 @@ function PianoStacco({ ctx, aziende }) {
       {aperto && <>
         <div style={{ display: "grid", gridTemplateColumns: ctx.mobile ? "1fr" : "repeat(3, 1fr)", gap: 8, marginTop: 14 }}>
           {fasi.map((x) => (
-            <div key={x.f} style={{ background: x.f === 1 ? C.text : C.soft, color: x.f === 1 ? "#fff" : C.text, borderRadius: 16, padding: "12px 14px" }}>
+            <div key={x.f} style={{ background: x.f === 1 ? C.text : C.soft, color: x.f === 1 ? C.su : C.text, borderRadius: 16, padding: "12px 14px" }}>
               <div style={{ fontSize: 12, opacity: 0.7 }}>{FASI[x.f].lungo}</div>
               <div style={{ fontSize: 22, fontWeight: 600, marginTop: 4 }}>{x.vuoti} <span style={{ fontSize: 13, fontWeight: 400, opacity: 0.7 }}>da cercare su {x.ruoli}</span></div>
               <div style={{ fontSize: 12.5, opacity: 0.75, marginTop: 2 }}>{x.costo ? `≈ ${euro(x.costo)}/mese di costo in più` : "—"}</div>
@@ -188,7 +188,7 @@ function PianoStacco({ ctx, aziende }) {
           <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>Chi cercare per primo</div>
           {prime.map((p) => { const a = aziende.find((x) => x.id === p.azienda_id); return (
             <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 0", borderTop: `1px solid ${C.line}` }}>
-              <span style={{ width: 26, height: 26, borderRadius: "50%", background: p.priorita <= 3 ? C.red : C.text, color: "#fff", fontSize: 12.5, fontWeight: 600, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{p.priorita}</span>
+              <span style={{ width: 26, height: 26, borderRadius: "50%", background: p.priorita <= 3 ? C.rosso : C.slate, color: p.priorita <= 3 ? "#fff" : C.su, fontSize: 12.5, fontWeight: 600, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{p.priorita}</span>
               <LogoAz a={a} size={22} />
               <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 14.5, fontWeight: 600 }}>{p.ruolo}</div><div style={{ fontSize: 12, color: C.grey, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{(p.compiti || "").split("\n")[0]}</div></div>
               {p.costo_mensile ? <span style={{ fontSize: 12.5, color: C.grey, whiteSpace: "nowrap" }}>≈ {euro(p.costo_mensile)}/mese</span> : null}
@@ -209,8 +209,8 @@ export function OrgPerAzienda({ ctx, aziende }) {
   return (
     <>
       <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 4, marginBottom: 14 }}>
-        {aziende.map((a) => <button key={a.id} onClick={() => setScelta(a.id)} style={{ border: "none", borderRadius: 999, padding: "9px 15px", fontSize: 14, whiteSpace: "nowrap", display: "flex", alignItems: "center", gap: 8, background: scelta === a.id ? C.text : C.card, color: scelta === a.id ? "#fff" : C.text }}><LogoAz a={a} size={20} />{a.nome}</button>)}
-        <button onClick={() => setScelta("gruppo")} style={{ border: "none", borderRadius: 999, padding: "9px 15px", fontSize: 14, whiteSpace: "nowrap", background: scelta === "gruppo" ? C.text : C.card, color: scelta === "gruppo" ? "#fff" : C.slate }}>Tutto il gruppo</button>
+        {aziende.map((a) => <button key={a.id} onClick={() => setScelta(a.id)} style={{ border: "none", borderRadius: 999, padding: "9px 15px", fontSize: 14, whiteSpace: "nowrap", display: "flex", alignItems: "center", gap: 8, background: scelta === a.id ? C.text : C.card, color: scelta === a.id ? C.su : C.text }}><LogoAz a={a} size={20} />{a.nome}</button>)}
+        <button onClick={() => setScelta("gruppo")} style={{ border: "none", borderRadius: 999, padding: "9px 15px", fontSize: 14, whiteSpace: "nowrap", background: scelta === "gruppo" ? C.text : C.card, color: scelta === "gruppo" ? C.su : C.slate }}>Tutto il gruppo</button>
       </div>
       {scelta === "gruppo" || !az ? <OrgGruppo ctx={ctx} aziende={aziende} onAzienda={(a) => setScelta(a.id)} /> : <>
         <RiepilogoOrg a={az} titolo={az.nome} pers={pers} />
@@ -255,7 +255,7 @@ export function Azienda({ ctx, azienda, tab, setTab }) {
   const p = { ctx, azienda, scrive };
   return (
     <>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginTop: -12, marginBottom: 16 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginTop: -4, marginBottom: 16 }}>
         <div style={{ fontSize: 14, color: C.grey, display: "flex", alignItems: "center", gap: 8 }}><LogoAz a={azienda} size={30} />{azienda.descrizione}{azienda.stato === "in pausa" ? ` · in pausa${azienda.pausa_fino ? " fino al " + data(azienda.pausa_fino) : ""}` : ""}</div>
         {ctx.admin && <Btn variant="ghost" small onClick={() => setModAz(true)}>Impostazioni</Btn>}
       </div>
@@ -471,7 +471,7 @@ function Organigramma({ ctx, azienda, scrive }) {
   const kpiDi = (p) => d.kpi.filter((k) => k.persona_id === p.id);
   const Scheda = ({ p }) => (
     <div onClick={() => setAperta(p)} style={{ display: "flex", gap: 14, alignItems: "flex-start", background: C.card, borderRadius: 20, padding: "16px 18px", cursor: "pointer", border: p.nome ? "none" : `1.5px dashed ${C.line}` }}>
-      <div style={{ width: 40, height: 40, borderRadius: "50%", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 600, fontSize: 16, background: p.nome ? C.slate : C.soft, color: p.nome ? "#fff" : C.grey }}>{p.nome ? p.nome[0].toUpperCase() : "+"}</div>
+      <div style={{ width: 40, height: 40, borderRadius: "50%", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 600, fontSize: 16, background: p.nome ? C.slate : C.soft, color: p.nome ? C.su : C.grey }}>{p.nome ? p.nome[0].toUpperCase() : "+"}</div>
       <div style={{ minWidth: 0, flex: 1 }}>
         <div style={{ fontSize: 16.5, fontWeight: 600 }}>{p.ruolo}</div>
         <div style={{ fontSize: 14, color: p.nome ? C.slate : C.amber, marginTop: 2 }}>{p.nome || "Da coprire"}</div>
@@ -575,7 +575,7 @@ export function SchedaPersona({ ctx, azienda, scrive, p, onClose }) {
         <Label style={{ margin: "20px 0 8px" }}>Inserimento · {check.filter((o) => o.fatto).length}/{check.length}</Label>
         <div style={{ display: "grid", gap: 6 }}>{check.map((o) => (
           <div key={o.id} onClick={() => spunta(o)} style={{ display: "flex", alignItems: "center", gap: 12, background: C.soft, borderRadius: 14, padding: "11px 13px", cursor: scrive ? "pointer" : "default" }}>
-            <span style={{ width: 26, height: 26, borderRadius: "50%", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, border: `1.5px solid ${o.fatto ? C.slate : C.line}`, background: "#fff", color: C.text }}>{o.fatto ? "✓" : ""}</span>
+            <span style={{ width: 26, height: 26, borderRadius: "50%", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, border: `1.5px solid ${o.fatto ? C.slate : C.line}`, background: "transparent", color: C.text }}>{o.fatto ? "✓" : ""}</span>
             <span style={{ fontSize: 14.5, color: o.fatto ? C.grey : C.text, textDecoration: o.fatto ? "line-through" : "none" }}>{o.voce}</span>
           </div>))}</div>
       </>}
@@ -719,7 +719,7 @@ function Scadenze({ ctx, azienda, scrive }) {
                 <div style={{ fontSize: 13.5, color: C.grey, marginTop: 3 }}>{data(s.data)} · {s.costo_fisso_id ? "Spesa fissa" : s.spesa_id ? "Spesa" : manuale ? nomeTipo(s.tipo) : s.tipo === "revisione" ? "attrezzatura" : "persona"}{s.persona && manuale ? ` · ${s.persona.nome || s.persona.ruolo}` : ""}</div>
               </div>
               {s.importo != null && <span style={{ fontSize: 15, fontWeight: 600, whiteSpace: "nowrap" }}>{euroC(s.importo)}</span>}
-              <Chip color={col === C.grey ? C.slate : col} bg={col === C.red ? "#f8e3e3" : col === C.amber ? "#fbf0dc" : C.soft} style={{ fontSize: 12.5, padding: "5px 11px" }}>{s.giorni < 0 ? `Scaduta da ${-s.giorni} gg` : s.giorni === 0 ? "Oggi" : `Tra ${s.giorni} gg`}</Chip>
+              <Chip color={col === C.grey ? C.slate : col} bg={col === C.red ? "color-mix(in srgb, var(--red) 14%, transparent)" : col === C.amber ? "color-mix(in srgb, var(--amber) 16%, transparent)" : C.soft} style={{ fontSize: 12.5, padding: "5px 11px" }}>{s.giorni < 0 ? `Scaduta da ${-s.giorni} gg` : s.giorni === 0 ? "Oggi" : `Tra ${s.giorni} gg`}</Chip>
             </div>
           );
         })}

@@ -1,0 +1,35 @@
+/* Grafica 30 dic. 2026: scura e pulita (esempi scelti da Fabio: app soldi, abitudini, linea del tempo), con versione chiara.
+   Tutti i colori dell'app passano da qui: src/ui.jsx (C) usa queste variabili. */
+:root{color-scheme:dark;
+  --fondo:#0c0c0d;--card:#17171a;--card2:#1f1f23;--soft:#26262b;--glass:rgba(255,255,255,.055);--scura:#1b1b1f;
+  --testo:#f6f5f3;--su:#121214;--slate:#cbc8c4;--grey:#9a9791;--line:rgba(255,255,255,.13);--bordo:rgba(255,255,255,.075);
+  --red:#ff6f61;--rosso:#c42b2b;--green:#3ecf8e;--amber:#f5b544;--orange:#fe7f2d;
+  --velo:rgba(0,0,0,.62);--barra:#1d1d21;--ombra:0 18px 44px rgba(0,0,0,.45)}
+:root[data-tema=chiaro]{color-scheme:light;
+  --fondo:#f1f1f3;--card:#fff;--card2:#f7f7f8;--soft:#ededf0;--glass:rgba(255,255,255,.72);--scura:#1b1b1f;
+  --testo:#141416;--su:#fff;--slate:#3d3c40;--grey:#6e6c70;--line:#dcdbe0;--bordo:rgba(20,20,22,.07);
+  --red:#b0191c;--rosso:#b0191c;--green:#14804f;--amber:#8f5f00;--orange:#d95f12;
+  --velo:rgba(20,20,22,.34);--barra:#fff;--ombra:0 14px 40px rgba(20,20,30,.14)}
+*{box-sizing:border-box}
+html{background:var(--fondo)}
+html,body{margin:0;color:var(--testo);font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(70vmax 38vmax at 78% -14%,rgba(196,43,43,.26),transparent 70%),radial-gradient(50vmax 34vmax at 0% -10%,rgba(254,127,45,.12),transparent 70%),var(--fondo)}
+:root[data-tema=chiaro] body::before{background:radial-gradient(60vmax 32vmax at 82% -14%,rgba(254,127,45,.13),transparent 70%),var(--fondo)}
+[style*="background: var(--card)"],[style*="background: var(--scura)"]{box-shadow:inset 0 0 0 1px var(--bordo)}
+.num{font-family:"Sora Variable",-apple-system,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.035em}
+input,select,textarea,button{font-family:inherit;font-size:14px;color:inherit}
+@media(max-width:859px){input,select,textarea{font-size:16px!important}}
+select option{background:var(--card2);color:var(--testo)}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+input::placeholder,textarea::placeholder{color:var(--grey);opacity:1}
+a{color:inherit}
+::selection{background:#c42b2b;color:#fff}
+.scorri{scrollbar-width:none}.scorri::-webkit-scrollbar{display:none}
+/* finestre: al centro sul computer, foglio dal basso sul telefono */
+.gs-velo{position:fixed;inset:0;background:var(--velo);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:80;display:flex;align-items:flex-start;justify-content:center;padding:6vh 14px;overflow-y:auto}
+.gs-foglio{background:var(--card);box-shadow:inset 0 0 0 1px var(--bordo),var(--ombra);border-radius:28px;width:100%;padding:24px;animation:gsSu .22s ease-out}
+@keyframes gsSu{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+@media(max-width:859px){.gs-velo{align-items:flex-end;padding:0;overflow:hidden}.gs-foglio{max-width:none!important;border-radius:28px 28px 0 0;padding:20px 18px calc(24px + env(safe-area-inset-bottom));max-height:92dvh;overflow-y:auto;overscroll-behavior:contain}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

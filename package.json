@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/sora": "^6.0.2",
     "@fontsource/patrick-hand": "^6.0.0",
     "@supabase/supabase-js": "^2.39.0",
     "react": "^18.2.0",

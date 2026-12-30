@@ -7,7 +7,7 @@ import { C, Btn, Card, Field, Modal, Label, Vuoto, euro, data, oggi, euroC, nume
 // quanto deve entrare nel mese e al giorno. Gli incassi arrivano da Squadra (trigger su lavori) o a mano.
 const ds = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const feriale = (d) => d.getDay() !== 0 && d.getDay() !== 6;
-export const coloreUrgenza = (g) => (g <= 7 ? C.red : g <= 30 ? "#c98500" : C.green);
+export const coloreUrgenza = (g) => (g <= 7 ? C.red : g <= 30 ? C.amber : C.green);
 const nomeMese = (m) => { const t = new Date(m + "-15T12:00:00").toLocaleDateString("it-IT", { month: "long", year: "numeric" }); return t[0].toUpperCase() + t.slice(1); };
 const spostaMese = (m, n) => { const [y, mm] = m.split("-").map(Number); const x = new Date(y, mm - 1 + n, 15); return ds(x).slice(0, 7); };
 
@@ -48,7 +48,7 @@ export function PianoCassa({ ctx, scadenze, onIncasso }) {
           <span style={{ fontSize: 13, color: sub }}>{nomeMese(mese)} · da pagare</span>
           <button style={bt} onClick={() => setMese(spostaMese(mese, 1))} aria-label="Mese successivo">›</button>
         </div>
-        <button onClick={onIncasso} style={{ border: "none", borderRadius: 999, background: "#fff", color: C.text, fontSize: 13, fontWeight: 600, padding: "7px 14px" }}>+ Incasso</button>
+        <button onClick={onIncasso} style={{ border: "none", borderRadius: 999, background: "#fff", color: C.nero, fontSize: 13, fontWeight: 600, padding: "7px 14px" }}>+ Incasso</button>
       </div>
       <div style={{ fontSize: ctx.mobile ? 34 : 40, fontWeight: 500, letterSpacing: -1, marginTop: 6 }}>{euro(daPagare)}</div>
       {arretrate.length > 0 && <div style={{ fontSize: 12, color: "#f0a3a5", marginTop: 2 }}>a parte: {euro(arretrate.reduce((t, s) => t + Number(s.importo), 0))} dei mesi prima, scaduti e non pagati</div>}

@@ -123,11 +123,11 @@ export function BachecaSpunti() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <div style={{ fontSize: 16, fontWeight: 600 }}>Spunti di oggi</div>
         <div style={{ display: "flex", gap: 6 }}>
-          <button onClick={() => setScarto((x) => x - 1)} style={{ width: 32, height: 32, borderRadius: "50%", border: "none", background: C.card }}>‹</button>
-          <button onClick={() => setScarto((x) => x + 1)} style={{ width: 32, height: 32, borderRadius: "50%", border: "none", background: C.card }}>›</button>
+          <button onClick={() => setScarto((x) => x - 1)} style={{ width: 44, height: 44, borderRadius: "50%", border: "none", background: C.soft }}>‹</button>
+          <button onClick={() => setScarto((x) => x + 1)} style={{ width: 44, height: 44, borderRadius: "50%", border: "none", background: C.soft }}>›</button>
         </div>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginTop: 12 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: 12, marginTop: 12 }}>
         {[[titolo, testo, true], [t2, x2, false]].map(([t, x, scuro]) => (
           <div key={t} style={{ background: scuro ? C.dark : C.card, color: scuro ? "#fff" : C.text, borderRadius: 18, padding: 16 }}>
             <div style={{ fontSize: 14.5, fontWeight: 600, lineHeight: 1.3 }}>{t}</div>

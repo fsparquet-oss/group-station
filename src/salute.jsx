@@ -70,7 +70,7 @@ export function Salute({ ctx }) {
             {ult.map((p, i) => <circle key={p.id} cx={px(i)} cy={py(+p.kg)} r="2.5" fill="#fff" />)}
           </svg>}
           <div style={{ display: "flex", gap: 8, marginTop: 16, flexWrap: "wrap" }}>
-            <button onClick={() => setModPeso(true)} style={{ border: "none", borderRadius: 999, background: "#fff", color: C.text, fontSize: 14, fontWeight: 600, padding: "10px 18px" }}>+ Peso di oggi</button>
+            <button onClick={() => setModPeso(true)} style={{ border: "none", borderRadius: 999, background: "#fff", color: C.nero, fontSize: 14, fontWeight: 600, padding: "10px 18px" }}>+ Peso di oggi</button>
             <button onClick={() => setModOb(true)} style={{ border: "1px solid rgba(255,255,255,.35)", borderRadius: 999, background: "transparent", color: "#fff", fontSize: 14, padding: "10px 18px" }}>Modifica obiettivo</button>
           </div>
         </div>
@@ -96,7 +96,7 @@ export function Salute({ ctx }) {
           return (
             <div key={s.g} style={{ borderBottom: `1px solid ${C.soft}`, padding: "10px 0" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                <span onClick={() => segna(s, !ok)} style={{ width: 22, height: 22, borderRadius: 6, flexShrink: 0, cursor: "pointer", border: ok ? "none" : `1.5px solid ${C.line}`, background: ok ? C.text : "#fff", color: "#fff", fontSize: 12, display: "flex", alignItems: "center", justifyContent: "center" }}>{ok ? "✓" : ""}</span>
+                <span onClick={() => segna(s, !ok)} style={{ width: 22, height: 22, borderRadius: 6, flexShrink: 0, cursor: "pointer", border: ok ? "none" : `1.5px solid ${C.line}`, background: ok ? C.text : "transparent", color: C.su, fontSize: 12, display: "flex", alignItems: "center", justifyContent: "center" }}>{ok ? "✓" : ""}</span>
                 <span style={{ width: 34, fontSize: 12.5, color: oggiE ? C.red : C.grey, fontWeight: oggiE ? 700 : 400 }}>{GIORNI[s.g]}</span>
                 <span onClick={() => setAperto(aperto === s.g ? null : s.g)} style={{ flex: 1, fontSize: 14.5, fontWeight: oggiE ? 600 : 500, cursor: "pointer", color: ok ? C.grey : C.text }}>{s.nome}</span>
                 <span onClick={() => setAperto(aperto === s.g ? null : s.g)} style={{ fontSize: 12, color: C.grey, cursor: "pointer" }}>{aperto === s.g ? "chiudi" : "esercizi"}</span>

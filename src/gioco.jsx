@@ -39,20 +39,20 @@ export function partita(d, T) {
 const LIVELLI = [[0, "Legno grezzo"], [150, "Prima posa"], [450, "Levigato"], [1000, "Verniciato"], [2000, "Spina italiana"], [3500, "Spina ungherese"], [5500, "Intarsio"], [8000, "Maestro parquettista"]];
 
 export const CSS_GIOCO = `
-.vt .gioco{grid-column:1/-1;background:#201a16;color:#f7efe4;border-radius:26px;padding:20px;box-shadow:0 14px 34px rgba(60,35,15,.22)}
-.vt .gioco .sub{color:#c3b3a1;font-size:13.5px}
+.vt .gioco{grid-column:1/-1;background:var(--scura);color:#f6f5f3;border-radius:26px;padding:20px;box-shadow:inset 0 0 0 1px var(--bordo)}
+.vt .gioco .sub{color:#b7b3ae;font-size:13.5px}
 .vt .gioco .alto{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:center}
 @media(max-width:760px){.vt .gioco .alto{grid-template-columns:minmax(0,1fr);gap:16px}}
-.vt .gioco .ora1{background:#f7efe4;color:#201a16;border-radius:20px;padding:16px;margin-top:16px}
-.vt .gioco .ora1 .sub{color:#74665a}
+.vt .gioco .ora1{background:rgba(255,255,255,.07);color:#f6f5f3;border-radius:20px;padding:16px;margin-top:16px}
+.vt .gioco .ora1 .sub{color:#b7b3ae}
 .vt .gioco .scelte{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
 .vt .gioco .scelte button{border:0;border-radius:16px;padding:11px 14px;text-align:left;min-height:62px;font-size:13px;line-height:1.3}
 .vt .gioco .scelte b{display:block;font-size:15.5px;font-weight:650;margin-bottom:1px}
-.vt .gioco .pieno{background:#8c0b0f;color:#fff}.vt .gioco .min{background:#e6d8c5;color:#201a16}
+.vt .gioco .pieno{background:var(--rosso);color:#fff}.vt .gioco .min{background:rgba(255,255,255,.12);color:#fff}
 .vt .gioco .lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:0 28px;margin-top:8px}
-.vt .gioco .mis{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:60px;border-top:1px solid rgba(255,240,220,.13)}
+.vt .gioco .mis{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:60px;padding:8px 0;border-top:1px solid rgba(255,240,220,.13)}
 .vt .gioco .mis b{display:block;font-size:15.5px;font-weight:600;line-height:1.25}
-.vt .gioco .due2{display:flex;gap:6px}.vt .gioco .due2 button{border:1.500px solid #6d5d50;background:none;border-radius:12px;min-width:52px;height:44px;font-size:13px;font-weight:600;padding:0 9px;color:#f7efe4}
+.vt .gioco .due2{display:flex;gap:6px}.vt .gioco .due2 button{border:1.500px solid rgba(255,255,255,.22);background:none;border-radius:12px;min-width:52px;height:44px;font-size:13px;font-weight:600;padding:0 9px;color:#f7efe4}
 .vt .gioco .due2 .m.on{background:#d9a566;border-color:#d9a566;color:#201a16}.vt .gioco .due2 .p.on{background:#f7efe4;border-color:#f7efe4;color:#201a16}
 .vt .gioco .apri{border:0;background:none;padding:10px 0 0;min-height:44px;font-size:14px;font-weight:600;color:#f0c08a}
 .vt .doga{animation:vtdoga .5s cubic-bezier(.2,1.300,.4,1)}@keyframes vtdoga{from{transform:translateY(-16px);opacity:0}to{transform:none;opacity:1}}
@@ -68,9 +68,9 @@ function Pavimento({ mese, partite, T, giorno, onGiorno }) {
       const vena = (k) => { const a = yy + h * k; return su ? `M${x + 2},${a + s - 1}L${x + w - 2},${a + 1}` : `M${x + 2},${a + 1}L${x + w - 2},${a + s - 1}`; };
       return <g key={g + e} className={e ? "doga" : ""} onClick={() => onGiorno(g)} style={{ cursor: "pointer" }}>
         <title>{`${i + 1}: ${e === 2 ? "perfetta" : e ? "vinta" : g > T ? "da giocare" : "non vinta"}`}</title>
-        <polygon points={p.map((q) => q.join(",")).join(" ")} fill={e === 2 ? "#a5531f" : e ? "#d9a566" : "#2f2721"} stroke={g === giorno ? "#fff" : "#201a16"} strokeWidth={g === giorno ? 1.6 : 1.200} />
+        <polygon points={p.map((q) => q.join(",")).join(" ")} fill={e === 2 ? "#a5531f" : e ? "#d9a566" : "#2a2a2f"} stroke={g === giorno ? "#fff" : "#1b1b1f"} strokeWidth={g === giorno ? 1.6 : 1.200} />
         {e > 0 && <path d={vena(.35) + vena(.68)} stroke={e === 2 ? "#7f3c13" : "#bd8848"} strokeWidth=".9" fill="none" />}
-        {!e && <text x={x + w / 2} y={yy + h / 2 + s / 2 + 3} textAnchor="middle" fontSize="8.500" fill={g === T ? "#f0c08a" : "#8f7f70"} fontWeight={g === T ? 700 : 400}>{i + 1}</text>}
+        {!e && <text x={x + w / 2} y={yy + h / 2 + s / 2 + 3} textAnchor="middle" fontSize="8.500" fill={g === T ? "#f0c08a" : "#a09c97"} fontWeight={g === T ? 700 : 400}>{i + 1}</text>}
       </g>;
     })}
   </svg>;
@@ -104,10 +104,10 @@ export function Gioco({ ctx, missioni, giorno, setGiorno, T, adesso, pronto, seg
     <div className="alto">
       <div>
         <div style={{ fontSize: 17, fontWeight: 650 }}>{titolo}</div>
-        <div style={{ display: "flex", alignItems: "baseline", gap: 10, marginTop: 4 }}><span style={{ fontSize: 46, fontWeight: 700, letterSpacing: -1.5, lineHeight: 1.1 }}>{fatte}<span style={{ color: "#94836f" }}>/{tot}</span></span>
+        <div style={{ display: "flex", alignItems: "baseline", gap: 10, marginTop: 4 }}><span style={{ fontSize: 46, fontWeight: 700, letterSpacing: -1.5, lineHeight: 1.1 }}>{fatte}<span style={{ color: "#8f8c88" }}>/{tot}</span></span>
           <span className="sub">{esito === 2 ? "Perfetta" : esito ? "Vinta. Portale tutte a intere per la perfetta" : aperte.length ? `${aperte.length === 1 ? "ne manca una" : `ne mancano ${aperte.length}`} per vincere` : ""}</span></div>
         <div className="sub" style={{ marginTop: 6 }}>{P.serie === 1 ? "1 giornata vinta di fila" : `${P.serie} giornate vinte di fila`} · jolly {P.jolly ? "pronto" : "usato"}</div>
-        <div style={{ height: 6, borderRadius: 6, background: "#3a3029", marginTop: 12, overflow: "hidden" }}><div style={{ height: "100%", borderRadius: 6, background: "#d9a566", width: (dopo ? (P.punti - LIVELLI[L - 1][0]) / (dopo[0] - LIVELLI[L - 1][0]) * 100 : 100) + "%" }} /></div>
+        <div style={{ height: 6, borderRadius: 6, background: "rgba(255,255,255,.12)", marginTop: 12, overflow: "hidden" }}><div style={{ height: "100%", borderRadius: 6, background: "#d9a566", width: (dopo ? (P.punti - LIVELLI[L - 1][0]) / (dopo[0] - LIVELLI[L - 1][0]) * 100 : 100) + "%" }} /></div>
         <div className="sub" style={{ marginTop: 6 }}>Livello {L}, {LIVELLI[L - 1][1]}{dopo ? ` · ${dopo[0] - P.punti} punti a ${dopo[1]}` : ""}</div>
       </div>
       <Pavimento mese={giorno.slice(0, 7)} partite={P.g} T={T} giorno={giorno} onGiorno={setGiorno} />

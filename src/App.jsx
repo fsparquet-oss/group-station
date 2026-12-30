@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "./supabase";
-import { C, Logo, LogoAz, Btn, Card, Field, Vuoto, settimanaScorsa, oggi, vetro, blur } from "./ui";
+import { SEZ_VITA } from "./vitasez";
+import { C, Logo, LogoAz, Btn, Card, Field, Vuoto, settimanaScorsa, oggi } from "./ui";
 import { Azienda, Accessi, scadenzeVicine } from "./views";
 import { Dashboard, PaginaOggi, PaginaObiettivi, PaginaOrg, PaginaScadenze } from "./dashboard";
 import { PaginaVita } from "./vita";
@@ -10,8 +11,8 @@ import { PaginaCruscotto } from "./cruscotto";
 import BottomNav from "./bottomnav";
 export { salva, elimina } from "./db";
 
-const TABELLE = ["gs_aziende", "gs_kpi", "gs_kpi_valori", "gs_persone", "gs_obiettivi", "gs_scadenze", "gs_attrezzature", "gs_procedure", "gs_documenti", "gs_onboarding", "gs_accessi", "gs_controlli", "gs_controlli_valori", "gs_vita_persone", "gs_vita_abitudini", "gs_vita_valori", "gs_vita_obiettivi", "gs_vita_fisse", "gs_vita_piani", "gs_vita_letture", "gs_vita_passi", "gs_vita_giorni", "gs_vita_impostazioni", "gs_vita_salute", "gs_vita_peso", "gs_vita_allenamenti", "gs_bigliettini", "gs_incassi", "gs_spese", "gs_costi_fissi"];
-const ORDINE = { gs_aziende: "ordine", gs_kpi: "ordine", gs_persone: "ordine", gs_onboarding: "ordine", gs_controlli: "ordine", gs_vita_abitudini: "ordine", gs_vita_obiettivi: "ordine", gs_vita_fisse: "ordine", gs_costi_fissi: "ordine" };
+const TABELLE = ["gs_aziende", "gs_kpi", "gs_kpi_valori", "gs_persone", "gs_obiettivi", "gs_scadenze", "gs_attrezzature", "gs_procedure", "gs_documenti", "gs_onboarding", "gs_accessi", "gs_controlli", "gs_controlli_valori", "gs_vita_persone", "gs_vita_abitudini", "gs_vita_valori", "gs_vita_obiettivi", "gs_vita_fisse", "gs_vita_conti", "gs_vita_movimenti", "gs_vita_debiti", "gs_vita_budget", "gs_vita_piani", "gs_vita_letture", "gs_vita_passi", "gs_vita_giorni", "gs_vita_impostazioni", "gs_vita_salute", "gs_vita_peso", "gs_vita_allenamenti", "gs_bigliettini", "gs_incassi", "gs_spese", "gs_costi_fissi"];
+const ORDINE = { gs_aziende: "ordine", gs_kpi: "ordine", gs_persone: "ordine", gs_onboarding: "ordine", gs_controlli: "ordine", gs_vita_abitudini: "ordine", gs_vita_obiettivi: "ordine", gs_vita_fisse: "ordine", gs_vita_conti: "ordine", gs_costi_fissi: "ordine" };
 
 function useDati(attivo) {
   const [d, setD] = useState(null);
@@ -26,6 +27,7 @@ function useDati(attivo) {
       if (t === "gs_vita_persone") q = supabase.from(t).select("*");
       if (t === "gs_controlli_valori") q = supabase.from(t).select("*").gte("giorno", new Date(Date.now() - 60 * 86400000).toISOString().slice(0, 10));
       if (t === "gs_spese") q = supabase.from(t).select("*").gte("data", new Date(Date.now() - 400 * 86400000).toISOString().slice(0, 10)).order("id");
+      if (t === "gs_vita_budget") q = supabase.from(t).select("*");
       if (t === "gs_kpi_valori") q = supabase.from(t).select("*").gte("settimana", new Date(Date.now() - 400 * 86400000).toISOString().slice(0, 10)).order("settimana");
       return q;
     }));
@@ -136,70 +138,90 @@ export default function App() {
     accessi: <><circle cx="9" cy="8" r="3.5" /><path d="M3 20c.5-3.5 3-5.5 6-5.5s5.5 2 6 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c1.7.6 2.8 2.4 3 5.5" /></>,
   };
   const Icona = ({ k, size = 17 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{icone[k]}</svg>;
-  const voci = [["home", "Dashboard"], ["cruscotto", "Spese e pareggio"], ["bigliettini", "Bigliettini del giorno"], ["oggi", "Controlli di oggi"], ["obiettivi", "Obiettivi"], ["organigramma", "Organigramma"], ["magazzino", "Magazzino"], ["scadenze", "Scadenze"]];
+  const voci = [["home", "Il gruppo"], ["cruscotto", "Spese e pareggio"], ["scadenze", "Scadenze"], ["bigliettini", "Bigliettini"], ["oggi", "Controlli di oggi"], ["obiettivi", "Obiettivi"], ["organigramma", "Organigramma"], ["magazzino", "Magazzino"]];
+  const inVita = vista.tipo === "vita" && haVita, tabVita = vista.tab || "giornata";
   const vocePill = (attiva, onClick, contenuto, k) => (
-    <button key={k} onClick={() => { onClick(); setMenu(false); }} style={{ display: "flex", alignItems: "center", gap: 11, width: "100%", border: "none", borderRadius: 12, padding: "9px 12px", fontSize: 13.5, fontWeight: attiva ? 600 : 450, textAlign: "left", background: attiva ? C.text : "transparent", color: attiva ? "#fff" : C.text }}>{contenuto}</button>
+    <button key={k} aria-current={attiva ? "page" : undefined} onClick={() => { onClick(); setMenu(false); }} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", border: "none", borderRadius: 14, minHeight: mobile ? 46 : 40, padding: "0 12px", fontSize: mobile ? 15 : 13.5, fontWeight: attiva ? 600 : 480, textAlign: "left", background: attiva ? C.text : "transparent", color: attiva ? C.su : C.slate }}>{contenuto}</button>
   );
-  const titoloSez = (t) => <div style={{ fontSize: 10.5, fontWeight: 600, letterSpacing: 1.2, color: C.grey, textTransform: "uppercase", margin: "22px 12px 8px" }}>{t}</div>;
+  const titoloSez = (t) => <div style={{ fontSize: 12, fontWeight: 600, color: C.grey, margin: "20px 12px 6px" }}>{t}</div>;
   const barra = (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-      <button onClick={() => vai({ tipo: "home" })} style={{ display: "flex", alignItems: "center", gap: 10, border: "none", background: "none", padding: "4px 12px 22px" }}>
-        <Logo size={30} /><span style={{ fontSize: 17, fontWeight: 700, letterSpacing: -0.3, color: C.text }}>Group Station</span>
+    <div style={{ display: "flex", flexDirection: "column", minHeight: "100%" }}>
+      <button onClick={() => { vai({ tipo: "home" }); setMenu(false); }} style={{ display: "flex", alignItems: "center", gap: 10, border: "none", background: "none", padding: "4px 12px 16px" }}>
+        <Logo size={30} /><span className="num" style={{ fontSize: 16.5, fontWeight: 650, color: C.text }}>Group Station</span>
       </button>
-      {voci.map(([k, l]) => vocePill(vista.tipo === k || (k === "home" && vista.tipo === "home"), () => vai({ tipo: k }), <><Icona k={k} />{l}</>, k))}
+      {haVita && <>{titoloSez("La mia vita")}{SEZ_VITA.map(([k, l, ic]) => vocePill(inVita && tabVita === k, () => vai({ tipo: "vita", tab: k }), <>{ic(18)}{l}</>, "v" + k))}</>}
+      {titoloSez("Gruppo")}
+      {voci.map(([k, l]) => vocePill(vista.tipo === k, () => vai({ tipo: k }), <><Icona k={k} size={18} />{l}</>, k))}
       {titoloSez("Aziende")}
-      {visibili.map((a) => vocePill(azienda?.id === a.id, () => vai({ tipo: "azienda", id: a.id, tab: "oggi" }), <><LogoAz a={a} size={22} /><span style={{ color: azienda?.id === a.id ? "#fff" : a.stato === "in pausa" ? C.grey : C.text }}>{a.nome}</span></>, "a" + a.id))}
-      {haVita && <>{titoloSez("Personale")}{vocePill(vista.tipo === "vita", () => vai({ tipo: "vita" }), <><Icona k="vita" />La mia vita</>, "vita")}</>}
-      {admin && <>{titoloSez("Gestione")}{vocePill(vista.tipo === "accessi", () => vai({ tipo: "accessi" }), <><Icona k="accessi" />Accessi</>, "acc")}</>}
-      <div style={{ flex: 1, minHeight: 20 }} />
-      <button onClick={esci} style={{ display: "flex", alignItems: "center", gap: 11, border: "none", background: "none", padding: "9px 12px", fontSize: 13.5, color: C.slate }}>
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10" /></svg>Esci
+      {visibili.map((a) => vocePill(azienda?.id === a.id, () => vai({ tipo: "azienda", id: a.id, tab: "oggi" }), <><LogoAz a={a} size={22} /><span style={{ opacity: a.stato === "in pausa" ? .6 : 1 }}>{a.nome}</span></>, "a" + a.id))}
+      {titoloSez("Impostazioni")}
+      {admin && vocePill(vista.tipo === "accessi", () => vai({ tipo: "accessi" }), <><Icona k="accessi" size={18} />Accessi</>, "acc")}
+      <SceltaTema />
+      <button onClick={esci} style={{ display: "flex", alignItems: "center", gap: 12, border: "none", background: "none", minHeight: 44, padding: "0 12px", fontSize: mobile ? 15 : 13.5, color: C.slate, marginTop: 6 }}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10" /></svg>Esci
       </button>
     </div>
   );
-  const navVoci = [["home", "Dashboard"], ["bigliettini", "Bigliettini"], ["oggi", "Oggi"], ["organigramma", "Organigramma"]];
-  const navAttiva = navVoci.findIndex(([k]) => vista.tipo === k);
+  // Sul telefono la barra in basso cambia: dentro "La mia vita" ha le sue sezioni, fuori quelle del gruppo
+  const altro = { k: "altro", label: "Menu", icon: <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h10" /></svg>, on: () => setMenu(true) };
+  const nav = inVita
+    ? SEZ_VITA.slice(0, 4).map(([k, l, ic]) => ({ k, label: l, icon: ic(21), qui: tabVita === k, on: () => vai({ tipo: "vita", tab: k }) }))
+    : [["home", "Gruppo"], ["cruscotto", "Spese"], ["scadenze", "Scadenze"], haVita ? ["vita", "Mia vita"] : ["bigliettini", "Bigliettini"]].map(([k, l]) => ({ k, label: l, icon: <Icona k={k} size={21} />, badge: k === "scadenze" ? scadVicine : 0, qui: vista.tipo === k, on: () => vai({ tipo: k }) }));
+  const voceNav = [...nav, altro], navAttiva = voceNav.findIndex((v) => v.qui);
   const bottomNav = mobile && (
-    <BottomNav
-      voci={[...navVoci.map(([k, l]) => ({ k, label: l, icon: <Icona k={k} size={21} /> })), { k: "altro", label: "Altro", icon: <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h10" /></svg> }]}
-      attiva={navAttiva < 0 || menu ? navVoci.length : navAttiva}
-      onSelect={(j) => (j < navVoci.length ? (setMenu(false), vai({ tipo: navVoci[j][0] })) : setMenu(true))}
-      colori={{ barra: "rgba(250,247,243,.94)", pallino: C.text, iconaAttiva: "#fff", icona: C.grey, etichettaAttiva: C.text, ombra: "0 -6px 20px rgba(80,55,30,.08)" }}
-    />
+    <BottomNav key={inVita ? "v" : "g"} voci={voceNav} attiva={navAttiva < 0 || menu ? voceNav.length - 1 : navAttiva}
+      onSelect={(j) => { if (voceNav[j].k !== "altro") setMenu(false); voceNav[j].on(); }}
+      colori={{ barra: "var(--barra)", pallino: C.rosso, iconaAttiva: "#fff", icona: C.grey, etichettaAttiva: C.text, badge: C.rosso, ombra: "0 -8px 22px rgba(0,0,0,.22)" }} />
   );
-  const tondo = { width: 42, height: 42, borderRadius: "50%", border: "none", background: C.card, display: "flex", alignItems: "center", justifyContent: "center", position: "relative", color: C.text, flexShrink: 0 };
+  const tondo = { width: 44, height: 44, borderRadius: "50%", border: "none", background: C.card, display: "flex", alignItems: "center", justifyContent: "center", position: "relative", color: C.text, flexShrink: 0 };
+  const nomi = Object.fromEntries([...voci, ["accessi", "Accessi"]]);
+  const ora = new Date().getHours(), saluto = ora < 13 ? "Buongiorno" : ora < 18 ? "Buon pomeriggio" : "Buonasera";
+  const titolo = azienda ? azienda.nome : inVita ? SEZ_VITA.find(([k]) => k === tabVita)?.[1] : vista.tipo === "home" ? `${saluto}, ${nomeBello}` : nomi[vista.tipo] || "Group Station";
+  const sotto = inVita ? "La mia vita" : azienda ? "Azienda" : vista.tipo === "home" ? new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" }).replace(/^./, (x) => x.toUpperCase()) : "Gruppo";
 
   return (
-    <div style={{ minHeight: "100vh", padding: mobile ? 0 : 24 }}>
-      <div style={{ maxWidth: 1320, margin: "0 auto", display: "flex", gap: 22, ...(mobile ? {} : { ...vetro, borderRadius: 34, padding: 22, minHeight: "calc(100vh - 48px)" }) }}>
-        {!mobile && <aside style={{ width: 228, flexShrink: 0, background: C.card, borderRadius: 26, padding: "22px 12px", position: "sticky", top: 46, alignSelf: "flex-start", height: "calc(100vh - 92px)", overflowY: "auto" }}>{barra}</aside>}
-        {mobile && menu && <div onClick={() => setMenu(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.25)", zIndex: 60 }}><div onClick={(e) => e.stopPropagation()} style={{ width: 270, height: "100%", background: "rgba(250,247,243,.88)", ...blur(28), borderRadius: "0 28px 28px 0", padding: "22px 12px", overflowY: "auto" }}>{barra}</div></div>}
-        <main style={{ flex: 1, minWidth: 0, padding: mobile ? "14px 14px calc(120px + env(safe-area-inset-bottom))" : "6px 4px 60px" }}>
-          <header style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 22 }}>
-            <div style={{ fontSize: mobile ? 22 : 28, fontWeight: 650, letterSpacing: -0.6, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{azienda ? azienda.nome : vista.tipo === "vita" ? "La mia vita" : vista.tipo === "bigliettini" ? "Bigliettini del giorno" : vista.tipo === "magazzino" ? "Magazzino" : vista.tipo === "cruscotto" ? "Spese e pareggio" : `Ciao ${nomeBello}!`}</div>
-            <div style={{ flex: 1 }} />
-            {admin && !mobile && <button onClick={() => vai({ tipo: "obiettivi", nuovo: Date.now() })} style={{ border: "none", borderRadius: 999, background: C.text, color: "#fff", fontSize: 13.5, fontWeight: 500, padding: "11px 18px", display: "flex", alignItems: "center", gap: 7 }}>+ Nuovo obiettivo</button>}
-            <button title="Scadenze vicine" onClick={() => vai({ tipo: "scadenze" })} style={tondo}><Icona k="scadenze" size={18} />{scadVicine > 0 && <span style={{ position: "absolute", top: 8, right: 9, width: 8, height: 8, borderRadius: "50%", background: C.red, border: "2px solid #fff" }} />}</button>
-            <div title={email} style={{ ...tondo, background: C.text, color: "#fff", fontWeight: 600, fontSize: 15 }}>{nomeBello[0]}</div>
-          </header>
-          {d.errore && <Card style={{ color: C.red, marginBottom: 14 }}>Errore nel caricamento: {d.errore}</Card>}
-          {vista.tipo === "accessi" && admin ? <Accessi ctx={ctx} />
-            : azienda ? <Azienda ctx={ctx} azienda={azienda} tab={vista.tab || "oggi"} setTab={(t) => vai({ ...vista, tab: t })} />
-            : vista.tipo === "azienda" ? <Vuoto>Azienda non trovata.</Vuoto>
-            : vista.tipo === "oggi" ? <PaginaOggi ctx={ctx} />
-            : vista.tipo === "obiettivi" ? <PaginaObiettivi ctx={ctx} />
-            : vista.tipo === "organigramma" ? <PaginaOrg ctx={ctx} />
-            : vista.tipo === "scadenze" ? <PaginaScadenze ctx={ctx} />
-            : vista.tipo === "bigliettini" ? <PaginaBigliettini ctx={ctx} />
-            : vista.tipo === "magazzino" ? <PaginaMagazzino ctx={ctx} />
-            : vista.tipo === "cruscotto" ? <PaginaCruscotto ctx={ctx} />
-            : vista.tipo === "vita" && haVita ? <PaginaVita ctx={ctx} />
-            : <Dashboard ctx={ctx} />}
-        </main>
-      </div>
+    <div style={{ minHeight: "100vh", display: "flex", maxWidth: 1480, margin: "0 auto" }}>
+      {!mobile && <aside className="scorri" style={{ width: 236, flexShrink: 0, padding: "24px 12px", position: "sticky", top: 0, height: "100vh", overflowY: "auto", borderRight: `1px solid ${C.bordo}` }}>{barra}</aside>}
+      {mobile && menu && <div onClick={() => setMenu(false)} style={{ position: "fixed", inset: 0, background: "var(--velo)", zIndex: 70 }}><div className="scorri" onClick={(e) => e.stopPropagation()} style={{ width: "min(310px, 86vw)", height: "100%", background: C.card, borderRadius: "0 28px 28px 0", padding: "calc(18px + env(safe-area-inset-top)) 10px calc(18px + env(safe-area-inset-bottom))", overflowY: "auto" }}>{barra}</div></div>}
+      <main style={{ flex: 1, minWidth: 0, padding: mobile ? "calc(16px + env(safe-area-inset-top)) 16px calc(124px + env(safe-area-inset-bottom))" : "26px 32px 60px" }}>
+        <header style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 20 }}>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            {sotto && <div style={{ fontSize: 13, color: C.grey, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{sotto}</div>}
+            <h1 className="num" style={{ margin: "2px 0 0", fontSize: mobile ? 23 : 28, lineHeight: 1.15, fontWeight: 650, overflowWrap: "anywhere" }}>{titolo}</h1>
+          </div>
+          {!inVita && <button title="Scadenze vicine" aria-label={`Scadenze vicine: ${scadVicine}`} onClick={() => vai({ tipo: "scadenze" })} style={tondo}><Icona k="scadenze" size={19} />{scadVicine > 0 && <span style={{ position: "absolute", top: 10, right: 11, width: 9, height: 9, borderRadius: "50%", background: C.red, boxShadow: "0 0 0 2px var(--card)" }} />}</button>}
+          {inVita ? <button onClick={() => vai({ tipo: "home" })} aria-label="Torna al gruppo" title="Torna al gruppo" style={tondo}><Logo size={24} /></button>
+            : <button onClick={() => (haVita ? vai({ tipo: "vita", tab: "giornata" }) : setMenu(true))} aria-label={haVita ? "La mia vita" : "Menu"} title={haVita ? "La mia vita" : email} style={{ ...tondo, background: C.rosso, color: "#fff", fontWeight: 650, fontSize: 15 }}>{nomeBello[0]}</button>}
+        </header>
+        {d.errore && <Card style={{ color: C.red, marginBottom: 14 }}>Errore nel caricamento: {d.errore}</Card>}
+        {vista.tipo === "accessi" && admin ? <Accessi ctx={ctx} />
+          : azienda ? <Azienda ctx={ctx} azienda={azienda} tab={vista.tab || "oggi"} setTab={(t) => vai({ ...vista, tab: t })} />
+          : vista.tipo === "azienda" ? <Vuoto>Azienda non trovata.</Vuoto>
+          : vista.tipo === "oggi" ? <PaginaOggi ctx={ctx} />
+          : vista.tipo === "obiettivi" ? <PaginaObiettivi ctx={ctx} />
+          : vista.tipo === "organigramma" ? <PaginaOrg ctx={ctx} />
+          : vista.tipo === "scadenze" ? <PaginaScadenze ctx={ctx} />
+          : vista.tipo === "bigliettini" ? <PaginaBigliettini ctx={ctx} />
+          : vista.tipo === "magazzino" ? <PaginaMagazzino ctx={ctx} />
+          : vista.tipo === "cruscotto" ? <PaginaCruscotto ctx={ctx} />
+          : inVita ? <PaginaVita ctx={ctx} tab={tabVita} setTab={(t) => vai({ tipo: "vita", tab: t })} />
+          : <Dashboard ctx={ctx} />}
+      </main>
       {bottomNav}
     </div>
   );
+}
+
+// Scuro, chiaro o come il telefono: la scelta resta su questo dispositivo
+function SceltaTema() {
+  const [t, setT] = useState(() => { try { return localStorage.getItem("gs_tema") || "scuro"; } catch { return "scuro"; } });
+  useEffect(() => {
+    const mq = matchMedia("(prefers-color-scheme: light)");
+    const f = () => { const v = t === "auto" ? (mq.matches ? "chiaro" : "scuro") : t; document.documentElement.dataset.tema = v; const m = document.querySelector("meta[name=theme-color]"); if (m) m.content = v === "chiaro" ? "#f1f1f3" : "#0c0c0d"; };
+    f(); try { localStorage.setItem("gs_tema", t); } catch {}
+    mq.addEventListener("change", f); return () => mq.removeEventListener("change", f);
+  }, [t]);
+  return <div role="group" aria-label="Tema" style={{ display: "flex", gap: 3, background: C.soft, borderRadius: 999, padding: 3, margin: "6px 8px 0" }}>{[["scuro", "Scuro"], ["chiaro", "Chiaro"], ["auto", "Auto"]].map(([k, l]) => <button key={k} aria-pressed={t === k} onClick={() => setT(k)} style={{ flex: 1, border: 0, borderRadius: 999, minHeight: 36, fontSize: 12.5, fontWeight: 600, background: t === k ? C.text : "transparent", color: t === k ? C.su : C.slate }}>{l}</button>)}</div>;
 }
 
 function useMobile() {

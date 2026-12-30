@@ -38,7 +38,7 @@ export function AnnoPuntini({ anno, setAnno, colore, fila, onGiorno, giorno }) {
         }))}
       </div>
       <div style={{ display: "flex", gap: 14, marginTop: 12, fontSize: 11.5, color: C.grey, flexWrap: "wrap" }}>
-        {[[C.red, "giornata perfetta"], ["#d9a566", "vinta"], ["rgba(140,11,15,.22)", "in parte"], ["rgba(0,0,0,.09)", "niente"]].map(([c, t]) => <span key={t} style={{ display: "flex", alignItems: "center", gap: 5 }}><span style={{ width: 8, height: 8, borderRadius: "50%", background: c }} />{t}</span>)}
+        {[[C.red, "giornata perfetta"], ["#d9a566", "vinta"], ["color-mix(in srgb, var(--red) 32%, transparent)", "in parte"], [C.soft, "niente"]].map(([c, t]) => <span key={t} style={{ display: "flex", alignItems: "center", gap: 5 }}><span style={{ width: 8, height: 8, borderRadius: "50%", background: c }} />{t}</span>)}
       </div>
     </Card>
   );

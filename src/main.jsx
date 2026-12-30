@@ -1,3 +1,5 @@
+import "@fontsource-variable/sora";
+import "./tema.css";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.jsx";

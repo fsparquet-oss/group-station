@@ -101,7 +101,7 @@ export function ControlliAzienda({ ctx, azienda, scrive, titolo, onApri }) {
             const fatto = !!val(c)?.fatto;
             return (
               <div key={c.id} onClick={() => scrive && scrivi(c, { fatto: !fatto })} style={{ display: "flex", alignItems: "center", gap: 12, background: C.soft, borderRadius: 14, padding: "11px 13px", cursor: scrive ? "pointer" : "default" }}>
-                <span style={{ width: 19, height: 19, borderRadius: 5, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, border: fatto ? "none" : `1.5px solid ${C.line}`, background: fatto ? C.text : "#fff", color: "#fff" }}>{fatto ? "✓" : ""}</span>
+                <span style={{ width: 19, height: 19, borderRadius: 5, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, border: fatto ? "none" : `1.5px solid ${C.line}`, background: fatto ? C.text : "transparent", color: C.su }}>{fatto ? "✓" : ""}</span>
                 <span style={{ fontSize: 14.5, color: fatto ? C.grey : C.text, textDecoration: fatto ? "line-through" : "none" }}>{c.nome}</span>
               </div>
             );
@@ -167,7 +167,7 @@ export function OggiGruppo({ ctx, aziende }) {
   const stati = aziende.map((a) => ({ a, ...statoControlli(d, a.id, giorno) })).filter((x) => x.totale > 0);
   const fatti = stati.reduce((s, x) => s + x.fatti, 0), totale = stati.reduce((s, x) => s + x.totale, 0);
   const pct = totale ? Math.round((fatti / totale) * 100) : 0;
-  const sfondo = { backgroundColor: C.text, backgroundImage: "radial-gradient(rgba(255,255,255,.09) 1px, transparent 1.2px)", backgroundSize: "9px 9px" };
+  const sfondo = { backgroundColor: C.dark, backgroundImage: "radial-gradient(rgba(255,255,255,.09) 1px, transparent 1.2px)", backgroundSize: "9px 9px" };
   return (
     <>
       <SceltaGiorno ctx={ctx} />
@@ -251,13 +251,13 @@ export function AlberoOrg({ pers, onApri, zoom = "adatta" }) {
   const ids = new Set(pers.map((p) => p.id));
   const figli = (id) => pers.filter((p) => id === null ? !p.responsabile_id || !ids.has(p.responsabile_id) : p.responsabile_id === id);
   const Casella = ({ p }) => p.azienda ? (
-    <div onClick={() => onApri(p)} style={{ width: 160, background: C.text, color: "#fff", borderRadius: 16, padding: "12px 12px", cursor: "pointer", textAlign: "center" }}>
+    <div onClick={() => onApri(p)} style={{ width: 160, background: C.text, color: C.su, borderRadius: 16, padding: "12px 12px", cursor: "pointer", textAlign: "center" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 7 }}><span style={{ width: 10, height: 10, borderRadius: "50%", background: p.colore }} /><b style={{ fontSize: 14.5 }}>{p.nome}</b></div>
-      <div style={{ fontSize: 11, color: "rgba(255,255,255,.6)", marginTop: 4 }}>{p.ruolo}</div>
+      <div style={{ fontSize: 11, color: C.su, marginTop: 4 }}>{p.ruolo}</div>
     </div>
   ) : (
-    <div onClick={() => onApri(p)} style={{ width: 160, background: p.nome ? C.card : "#fdf6f6", border: p.nome ? `1px solid ${C.line}` : `1.5px dashed ${C.red}`, borderRadius: 14, padding: "8px 10px", cursor: "pointer", textAlign: "left", display: "flex", gap: 8, alignItems: "center", boxShadow: p.nome ? "0 2px 8px rgba(0,0,0,.04)" : "none" }}>
-      <div style={{ width: 28, height: 28, borderRadius: "50%", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 600, fontSize: 12, background: p.nome ? C.slate : "#fff", color: p.nome ? "#fff" : C.red, border: p.nome ? "none" : `1.5px dashed ${C.red}` }}>{p.nome ? p.nome[0].toUpperCase() : "+"}</div>
+    <div onClick={() => onApri(p)} style={{ width: 160, background: p.nome ? C.card : "transparent", border: p.nome ? `1px solid ${C.line}` : `1.5px dashed ${C.red}`, borderRadius: 14, padding: "8px 10px", cursor: "pointer", textAlign: "left", display: "flex", gap: 8, alignItems: "center", boxShadow: p.nome ? "0 2px 8px rgba(0,0,0,.04)" : "none" }}>
+      <div style={{ width: 28, height: 28, borderRadius: "50%", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 600, fontSize: 12, background: p.nome ? C.slate : "transparent", color: p.nome ? C.su : C.red, border: p.nome ? "none" : `1.5px dashed ${C.red}` }}>{p.nome ? p.nome[0].toUpperCase() : "+"}</div>
       <div style={{ minWidth: 0 }}>
         <div style={{ fontSize: 12.5, fontWeight: 650, lineHeight: 1.2, color: p.nome ? C.text : C.red }}>{p.nome || "Da coprire"}</div>
         <div style={{ fontSize: 11, color: C.slate, marginTop: 2, lineHeight: 1.25 }}>{p.ruolo}</div>

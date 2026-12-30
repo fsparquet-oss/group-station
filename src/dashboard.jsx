@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { supabase } from "./supabase";
 import { salva } from "./db";
-import { C, LogoAz, Btn, Card, Chip, Dot, Vuoto, Label, Anello, Linee, vetro, num, euro, data, oggi, giorniA } from "./ui";
+import { C, LogoAz, Btn, Card, Dot, Vuoto, Label, Anello, vetro, num, euro, data, oggi } from "./ui";
 import { tutteScadenze, coloreScad, OrgPerAzienda, ModificaScadenza, ModificaObiettivo } from "./views";
 import { OggiGruppo, statoControlli } from "./oggi";
 import { PercorsoObiettivi } from "./infografica";
@@ -10,184 +10,132 @@ import { PianoCassa, NuovoIncasso, TimelineScadenze, segnaPagata } from "./cassa
 
 const attiveDi = (ctx) => ctx.d.aziende.filter((a) => a.stato !== "in pausa" && (ctx.admin || ctx.d.accessi.some((x) => x.azienda_id === a.id && x.email.toLowerCase() === ctx.email)));
 const pctObiettivo = (o) => o.valore_attuale != null && o.valore_obiettivo ? Math.min(100, (Number(o.valore_attuale) / Number(o.valore_obiettivo)) * 100) : 0;
-const giornoMeno = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
-const Puntini = () => <span style={{ fontSize: 17, letterSpacing: 1, color: "inherit", lineHeight: 1 }}>•••</span>;
-const Campanella = ({ size = 15 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8" /><path d="M10 20a2 2 0 0 0 4 0" /></svg>;
 const Freccia = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M9 6l6 6-6 6" /></svg>;
-const titoloRiga = (t, azione) => <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "26px 2px 12px" }}><div style={{ fontSize: 18, fontWeight: 600 }}>{t}</div>{azione}</div>;
 
 // ─────────────────────────────────────────── DASHBOARD
+const meseMeno = (m, n) => { const [y, k] = m.split("-").map(Number), x = new Date(y, k - 1 - n, 15); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}`; };
+const corto = (m) => new Date(m + "-15T12:00:00").toLocaleDateString("it-IT", { month: "short" });
+const Svg = ({ children, s = 22 }) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{children}</svg>;
+const Testa = ({ t, l, on }) => <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, minHeight: 32, marginBottom: 10 }}><h2 style={{ margin: 0, fontSize: 16, fontWeight: 650, letterSpacing: -0.2 }}>{t}</h2>{l && <button onClick={on} style={{ border: 0, background: "none", padding: "8px 0", fontSize: 13.5, fontWeight: 600, color: C.slate, display: "flex", alignItems: "center", gap: 3, whiteSpace: "nowrap" }}>{l} <Freccia /></button>}</div>;
+
 export function Dashboard({ ctx }) {
-  const { d, vai } = ctx;
-  const attive = attiveDi(ctx);
-  const ids = new Set(attive.map((a) => a.id));
-  const oggiStr = oggi();
-  const stati = attive.map((a) => ({ a, ...statoControlli(d, a.id, oggiStr) }));
-  const fatti = stati.reduce((s, x) => s + x.fatti, 0), totale = stati.reduce((s, x) => s + x.totale, 0);
-  const pers = d.persone.filter((p) => ids.has(p.azienda_id)), vuote = pers.filter((p) => !p.nome).length;
-  const scad = tutteScadenze(d).filter((s) => ids.has(s.azienda_id));
-  const vicine = scad.filter((s) => s.giorni <= (s.avviso_giorni ?? 30));
-  const obN = d.obiettivi.filter((o) => ids.has(o.azienda_id) && o.valore_obiettivo != null);
-  const raggiunti = obN.filter((o) => pctObiettivo(o) >= 100).length;
-  const [modScad, setModScad] = useState(null);
+  const { d, vai, mobile } = ctx;
+  const attive = attiveDi(ctx), ids = new Set(attive.map((a) => a.id)), T = oggi(), mese = T.slice(0, 7);
+  const [modScad, setModScad] = useState(null), [incasso, setIncasso] = useState(false);
+  const stati = attive.map((a) => ({ a, ...statoControlli(d, a.id, T) }));
+  const scad = tutteScadenze(d).filter((s) => ids.has(s.azienda_id)), vicine = scad.filter((s) => s.giorni <= 7);
+  const obN = d.obiettivi.filter((o) => ids.has(o.azienda_id) && o.valore_obiettivo != null && o.stato !== "fatto").sort((a, b) => (a.scadenza || "9").localeCompare(b.scadenza || "9"));
 
-  // andamento ultimi 7 giorni
-  const giorni = Array.from({ length: 7 }, (_, i) => giornoMeno(6 - i));
-  const perc = (g, tipo) => {
-    const lista = d.controlli.filter((c) => ids.has(c.azienda_id) && c.attivo !== false && c.tipo === tipo);
-    if (!lista.length) return 0;
-    const ok = lista.filter((c) => { const v = d.controlli_valori.find((x) => x.controllo_id === c.id && x.giorno === g); return tipo === "check" ? v?.fatto : v?.valore != null; }).length;
-    return (ok / lista.length) * 100;
-  };
-  const serieSpunte = giorni.map((g) => perc(g, "check")), serieNumeri = giorni.map((g) => perc(g, "numero"));
-  const etichette = giorni.map((g) => new Date(g + "T12:00:00").toLocaleDateString("it-IT", { weekday: "narrow" }).toUpperCase());
-  const ieri = serieSpunte[5], oggiP = serieSpunte[6];
-
-  // obiettivi per azienda
-  const medie = attive.map((a) => { const l = obN.filter((o) => o.azienda_id === a.id); return { a, m: l.length ? l.reduce((s, o) => s + pctObiettivo(o), 0) / l.length : null }; }).filter((x) => x.m != null);
-  const mediaTot = obN.length ? obN.reduce((s, o) => s + pctObiettivo(o), 0) / obN.length : 0;
+  // incassi e spese degli ultimi 6 mesi
+  const mesi = Array.from({ length: 6 }, (_, i) => meseMeno(mese, 5 - i));
+  const tot = (t, m) => (d[t] || []).filter((x) => x.data?.slice(0, 7) === m && ids.has(x.azienda_id)).reduce((s, x) => s + Number(x.importo || 0), 0);
+  const inc = mesi.map((m) => tot("incassi", m)), usc = mesi.map((m) => tot("spese", m));
+  const daPagare = d.scadenze.filter((s) => ids.has(s.azienda_id) && !s.fatto && Number(s.importo) > 0 && s.data?.slice(0, 7) <= mese).reduce((s, x) => s + Number(x.importo), 0);
 
   // da fare oggi: spunte di tutte le aziende, prima quelle da fare
-  const spunte = d.controlli.filter((c) => ids.has(c.azienda_id) && c.attivo !== false && c.tipo === "check").map((c) => ({ c, fatto: !!d.controlli_valori.find((x) => x.controllo_id === c.id && x.giorno === oggiStr)?.fatto }));
-  const daFare = [...spunte.filter((x) => !x.fatto), ...spunte.filter((x) => x.fatto)].slice(0, 5);
+  const spunte = d.controlli.filter((c) => ids.has(c.azienda_id) && c.attivo !== false && c.tipo === "check").map((c) => ({ c, fatto: !!d.controlli_valori.find((x) => x.controllo_id === c.id && x.giorno === T)?.fatto }));
+  const daFare = [...spunte.filter((x) => !x.fatto), ...spunte.filter((x) => x.fatto)].slice(0, 5), fatte = spunte.filter((x) => x.fatto).length;
   const spunta = async ({ c, fatto }) => {
     if (!ctx.puoScrivere(c.azienda_id)) return;
-    const v = d.controlli_valori.find((x) => x.controllo_id === c.id && x.giorno === oggiStr);
-    const { error } = v ? await supabase.from("gs_controlli_valori").update({ fatto: !fatto }).eq("id", v.id) : await supabase.from("gs_controlli_valori").insert({ controllo_id: c.id, giorno: oggiStr, fatto: true, inserito_da: ctx.email });
+    const v = d.controlli_valori.find((x) => x.controllo_id === c.id && x.giorno === T);
+    const { error } = v ? await supabase.from("gs_controlli_valori").update({ fatto: !fatto }).eq("id", v.id) : await supabase.from("gs_controlli_valori").insert({ controllo_id: c.id, giorno: T, fatto: true, inserito_da: ctx.email });
     if (error) return alert(error.message);
     ctx.ricarica();
   };
-  const spunteFatte = spunte.filter((x) => x.fatto).length;
-
-  const tileChiara = (n, l, bg, col = C.text) => (
-    <div style={{ background: bg, borderRadius: 16, padding: "12px 8px", textAlign: "center", flex: 1, minWidth: 0 }}>
-      <div style={{ width: 20, height: 20, margin: "0 auto 6px", borderRadius: "50%", border: `1.5px solid ${col}`, opacity: 0.7 }} />
-      <div style={{ fontSize: 22, fontWeight: 500, color: col }}>{n}</div>
-      <div style={{ fontSize: 11, color: col, opacity: 0.75, marginTop: 1 }}>{l}</div>
-    </div>
-  );
+  const azioni = [ctx.puoScrivere(1) && ["Incasso", <path d="M12 4v13M6.5 11.5L12 17l5.500-5.500M5 20.500h14" />, () => setIncasso(true)], ["Spesa", <path d="M12 18V5M6.500 10.500L12 5l5.500 5.500M5 20.500h14" />, () => vai({ tipo: "cruscotto" })], ctx.admin && ["Scadenza", <><rect x="4" y="5" width="16" height="15" rx="2.500" /><path d="M8 3v4M16 3v4M4 10h16M12 13v4M10 15h4" /></>, () => setModScad({ azienda_id: attive[0]?.id, tipo: "altro", avviso_giorni: 30 })], ["Bigliettino", <><path d="M5 4h14v11l-5 5H5z" /><path d="M14 20v-5h5M8 9h8" /></>, () => vai({ tipo: "bigliettini" })]].filter(Boolean);
 
   return (
-    <>
-      <div style={{ display: "grid", gridTemplateColumns: ctx.mobile ? "1fr" : "1.15fr 1fr 0.95fr", gap: 16 }}>
-        {/* Scheda nera: situazione del gruppo */}
-        <div style={{ background: C.dark, color: "#fff", borderRadius: 24, padding: 20, display: "flex", flexDirection: "column" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><div style={{ fontSize: 16, fontWeight: 500 }}>Situazione del gruppo</div><button onClick={() => vai({ tipo: "oggi" })} style={{ border: "none", background: "none", color: "#fff" }}><Puntini /></button></div>
-          <div style={{ display: "flex", alignItems: "center", gap: 14, marginTop: 18 }}>
-            <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}><span style={{ fontSize: 44, fontWeight: 300, letterSpacing: -1 }}>{fatti}</span><span style={{ fontSize: 11.5, color: "rgba(255,255,255,.6)", lineHeight: 1.2 }}>controlli fatti<br />oggi su {totale}</span></div>
-            <div style={{ width: 1, height: 34, background: "rgba(255,255,255,.2)" }} />
-            <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}><span style={{ fontSize: 44, fontWeight: 300, letterSpacing: -1 }}>{vuote}</span><span style={{ fontSize: 11.5, color: "rgba(255,255,255,.6)", lineHeight: 1.2 }}>ruoli<br />da coprire</span></div>
-          </div>
-          <div style={{ width: 56, height: 4, background: "#f4efe4", borderRadius: 4, margin: "14px 0 16px" }} />
-          <div style={{ display: "flex", gap: 8, marginTop: "auto" }}>
-            {tileChiara(attive.length, "Aziende", "#bdbdbb")}
-            {tileChiara(vicine.length, "Scadenze", "#f4efe4", vicine.length ? C.red : C.text)}
-            {tileChiara(`${raggiunti}/${obN.length}`, "Obiettivi", "#f4efe4")}
-          </div>
-        </div>
-
-        {/* Andamento settimana */}
-        <div style={{ ...vetro, borderRadius: 24, padding: 20 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><div style={{ fontSize: 16, fontWeight: 500 }}>Andamento settimana</div><span style={{ fontSize: 11.5, background: C.text, color: "#fff", borderRadius: 8, padding: "3px 7px" }}>{oggiP >= ieri ? "+" : ""}{Math.round(oggiP - ieri)}%</span></div>
-          <div style={{ display: "flex", gap: 16, margin: "10px 0 6px", fontSize: 12.5, color: C.slate }}><span style={{ display: "flex", alignItems: "center", gap: 6 }}><Dot color={C.text} />Spunte</span><span style={{ display: "flex", alignItems: "center", gap: 6 }}><Dot color="#a9a9a7" />Numeri</span></div>
-          <Linee serie={[{ valori: serieSpunte, colore: C.text }, { valori: serieNumeri, colore: "#a9a9a7" }]} etichette={etichette} evidenzia={6} altezza={110} />
-        </div>
-
-        {/* Obiettivi: ciambella */}
-        <Card style={{ display: "flex", flexDirection: "column" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><div style={{ fontSize: 16, fontWeight: 500 }}>Obiettivi</div><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke={C.text} strokeWidth="1.8" strokeLinecap="round"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6" /></svg></div>
-          <div style={{ fontSize: 12.5, color: C.slate, marginTop: 4 }}><b style={{ color: C.text }}>{raggiunti}</b> raggiunti su {obN.length}</div>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "12px 0", flex: 1 }}>
-            <div style={{ flex: 1, display: "grid", gap: 9 }}>
-              {medie.slice(0, 4).map(({ a, m }) => <div key={a.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, color: C.slate }}><Dot color={C.text} size={6} /><span style={{ flex: 1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{a.nome}</span><span style={{ color: C.grey }}>{Math.round(m)}%</span></div>)}
-            </div>
-            <div style={{ position: "relative" }}>
-              <Anello pct={mediaTot} size={96} spessore={7} colore={C.text} fondo={C.soft} />
-              <div style={{ position: "absolute", inset: 10, borderRadius: "50%", border: `1px dashed ${C.line}`, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}><span style={{ fontSize: 17, fontWeight: 600 }}>{Math.round(mediaTot)}%</span><span style={{ fontSize: 9, color: C.grey }}>media</span></div>
+    <div style={{ display: "grid", gap: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: mobile ? "minmax(0,1fr)" : "minmax(0,1.5fr) minmax(0,1fr)", gap: 16, alignItems: "stretch" }}>
+        <div style={{ display: "grid", gap: 12, alignContent: "start" }}>
+          <div style={{ background: C.dark, color: "#fff", borderRadius: 28, padding: mobile ? 20 : 24, overflow: "hidden" }}>
+            <div style={{ fontSize: 14, color: "rgba(255,255,255,.7)" }}>Incassato a {new Date(mese + "-15T12:00:00").toLocaleDateString("it-IT", { month: "long" })}</div>
+            <div className="num" style={{ fontSize: mobile ? 38 : 48, fontWeight: 600, lineHeight: 1.1, marginTop: 6 }}>{euro(inc[5])}</div>
+            <Curva mesi={mesi} inc={inc} usc={usc} alto={mobile ? 120 : 150} />
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 14 }}>
+              {[["Spese segnate", euro(usc[5]), () => vai({ tipo: "cruscotto" })], ["Ancora da pagare", euro(daPagare), () => vai({ tipo: "scadenze" })]].map(([l, v, on]) => <button key={l} onClick={on} style={{ border: 0, textAlign: "left", background: "rgba(255,255,255,.07)", borderRadius: 18, padding: "12px 14px", color: "#fff" }}><span style={{ display: "block", fontSize: 12.5, color: "rgba(255,255,255,.7)" }}>{l}</span><b className="num" style={{ fontSize: 19, fontWeight: 600 }}>{v}</b></button>)}
             </div>
           </div>
-          <div style={{ display: "flex", gap: 8 }}>
-            <button onClick={() => vai({ tipo: "organigramma" })} title="Organigramma" style={{ width: 40, height: 40, borderRadius: "50%", border: "none", background: C.text, color: "#fff" }}>⌘</button>
-            <button onClick={() => vai({ tipo: "obiettivi" })} style={{ flex: 1, border: `1.5px solid ${C.text}`, background: "none", borderRadius: 999, fontSize: 13, fontWeight: 500, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>Apri obiettivi <Freccia /></button>
+          <div style={{ display: "grid", gridTemplateColumns: `repeat(${azioni.length}, minmax(0,1fr))`, gap: 8 }}>
+            {azioni.map(([l, ic, on]) => <button key={l} onClick={on} style={{ border: 0, borderRadius: 20, background: C.card, minHeight: 78, display: "grid", placeItems: "center", alignContent: "center", gap: 7, fontSize: 12.5, fontWeight: 600 }}><Svg>{ic}</Svg>{l}</button>)}
           </div>
-        </Card>
-      </div>
-
-      <div style={{ display: "grid", gridTemplateColumns: ctx.mobile ? "1fr" : "0.85fr 2fr", gap: 16, marginTop: 16, alignItems: "start" }}>
-        {/* Da fare oggi */}
+        </div>
         <Card>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-            <div style={{ fontSize: 16, fontWeight: 600 }}>Da fare oggi:</div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}><Anello pct={spunte.length ? (spunteFatte / spunte.length) * 100 : 0} size={26} spessore={2.5} colore={C.text} fondo={C.line} testo={`${spunteFatte}/${spunte.length}`} /><button onClick={() => vai({ tipo: "oggi" })} style={{ border: "none", background: "none", color: C.text }}>✎</button></div>
-          </div>
-          {daFare.length === 0 && <Vuoto>Nessun controllo impostato.</Vuoto>}
-          {daFare.map((x) => {
-            const az = d.aziende.find((a) => a.id === x.c.azienda_id);
-            return (
-              <div key={x.c.id} onClick={() => spunta(x)} style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "7px 0", cursor: "pointer" }}>
-                <span style={{ width: 17, height: 17, borderRadius: 4, flexShrink: 0, marginTop: 1, border: x.fatto ? "none" : `1.5px solid ${C.line}`, background: x.fatto ? C.text : "#fff", color: "#fff", fontSize: 11, display: "flex", alignItems: "center", justifyContent: "center" }}>{x.fatto ? "✓" : ""}</span>
-                <span style={{ fontSize: 13.5, color: x.fatto ? C.text : C.grey, lineHeight: 1.35 }}>{x.c.nome}<span style={{ fontSize: 11, color: C.grey }}> · {az?.nome}</span></span>
-              </div>
-            );
-          })}
-          <button onClick={() => vai({ tipo: "oggi" })} style={{ marginTop: 8, border: "none", background: "none", padding: 0, fontSize: 12.5, color: C.slate, display: "flex", alignItems: "center", gap: 4 }}>Tutti i controlli di oggi <Freccia /></button>
+          <Testa t="Scadenze" l="Tutte" on={() => vai({ tipo: "scadenze" })} />
+          {vicine.length > 0 && <div style={{ fontSize: 13, color: C.grey, marginBottom: 6 }}>{vicine.length} entro 7 giorni o già passate</div>}
+          {scad.slice(0, mobile ? 4 : 6).map((s, i) => { const x = new Date(s.data + "T12:00:00"); return (
+            <button key={s.id || s.chiave} onClick={() => vai({ tipo: "scadenze" })} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", border: 0, borderTop: i ? `1px solid ${C.bordo}` : 0, background: "none", padding: "9px 0", textAlign: "left", minHeight: 58 }}>
+              <span style={{ width: 42, height: 42, borderRadius: 14, background: s.giorni < 0 ? "color-mix(in srgb, var(--red) 18%, transparent)" : C.soft, color: s.giorni < 0 ? C.red : C.text, display: "grid", placeItems: "center", alignContent: "center", flexShrink: 0, lineHeight: 1.05 }}><b style={{ fontSize: 15 }}>{x.getDate()}</b><span style={{ fontSize: 10.5 }}>{x.toLocaleDateString("it-IT", { month: "short" })}</span></span>
+              <span style={{ flex: 1, minWidth: 0 }}><b style={{ display: "block", fontSize: 14.5, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.titolo}</b><span style={{ fontSize: 12.5, color: s.giorni < 0 ? C.red : C.grey }}>{s.giorni < 0 ? `in ritardo di ${-s.giorni} ${s.giorni === -1 ? "giorno" : "giorni"}` : s.giorni === 0 ? "oggi" : s.giorni === 1 ? "domani" : `tra ${s.giorni} giorni`}</span></span>
+              {s.importo != null && <b className="num" style={{ fontSize: 14.5, fontWeight: 600 }}>{euro(s.importo)}</b>}
+            </button>); })}
+          {!scad.length && <Vuoto>Nessuna scadenza.</Vuoto>}
         </Card>
-
-        {/* Scadenze in arrivo */}
-        <div>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "4px 2px 12px" }}>
-            <div style={{ fontSize: 18, fontWeight: 600 }}>Scadenze in arrivo ({vicine.length})</div>
-            <button onClick={() => vai({ tipo: "scadenze" })} style={{ border: "none", background: "none", fontSize: 12.5, color: C.slate, display: "flex", alignItems: "center", gap: 3 }}>Tutte <Freccia /></button>
-          </div>
-          <div style={{ display: "grid", gridTemplateColumns: ctx.mobile ? "1fr 1fr" : "repeat(3, 1fr)", gap: 12 }}>
-            {scad.slice(0, ctx.mobile ? 3 : 2).map((s) => {
-              const urgente = s.giorni <= (s.avviso_giorni ?? 30);
-              const az = d.aziende.find((a) => a.id === s.azienda_id);
-              return (
-                <div key={s.id || s.chiave} onClick={() => vai({ tipo: "azienda", id: s.azienda_id, tab: "scadenze" })} style={{ background: C.card, borderRadius: 20, padding: 14, minHeight: 150, display: "flex", flexDirection: "column", cursor: "pointer", position: "relative", overflow: "hidden" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", color: C.text }}><Campanella size={20} /><Puntini /></div>
-                  <div style={{ fontSize: 14.5, fontWeight: 500, marginTop: 14, lineHeight: 1.3, paddingRight: 30 }}>{s.titolo}</div>
-                  <div style={{ fontSize: 11.5, color: C.grey, marginTop: "auto", paddingTop: 8 }}>{data(s.data)} · {az?.nome}</div>
-                  <div style={{ position: "absolute", right: 0, bottom: 0, width: 42, height: 42, borderRadius: "16px 0 0 0", background: urgente ? C.text : C.soft, color: urgente ? "#fff" : C.slate, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10.5, fontWeight: 600 }}>{s.giorni < 0 ? "!" : `${s.giorni}g`}</div>
-                </div>
-              );
-            })}
-            {ctx.admin && <button onClick={() => setModScad({ azienda_id: attive[0]?.id, tipo: "durc", avviso_giorni: 30 })} style={{ minHeight: 150, borderRadius: 20, border: `1.5px dashed ${C.grey}`, background: "transparent", fontSize: 14, color: C.text }}>+ Scadenza</button>}
-          </div>
-        </div>
       </div>
 
-      {titoloRiga("Aziende")}
-      <div style={{ display: "grid", gridTemplateColumns: ctx.mobile ? "1fr" : "repeat(3, 1fr)", gap: 16 }}>
-        {stati.map(({ a, fatti: f, totale: t }) => {
-          const p = d.persone.filter((x) => x.azienda_id === a.id), vu = p.filter((x) => !x.nome).length;
-          const ob = obN.filter((o) => o.azienda_id === a.id);
-          return (
-            <div key={a.id} onClick={() => vai({ tipo: "azienda", id: a.id, tab: "oggi" })} style={{ background: C.dark, color: "#fff", borderRadius: 22, padding: 18, cursor: "pointer" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 9, fontSize: 16, fontWeight: 500 }}><LogoAz a={a} size={26} />{a.nome}</div>
-                <Anello pct={t ? (f / t) * 100 : 0} size={30} spessore={2.5} testo={`${f}/${t}`} />
-              </div>
-              <div style={{ fontSize: 12.5, color: "rgba(255,255,255,.7)", marginTop: 6, display: "flex", alignItems: "center", gap: 7 }}><Dot color={a.colore} size={6} />{t && f === t ? "Controlli completati" : "Controlli in corso"}</div>
-              <div style={{ fontSize: 12, color: "rgba(255,255,255,.55)", marginTop: 12, lineHeight: 1.45 }}>
-                <span style={{ color: "#fff" }}>Persone:</span> {p.length - vu} su {p.length} ruoli{ob.length ? <> · <span style={{ color: "#fff" }}>Obiettivi:</span> {Math.round(ob.reduce((s, o) => s + pctObiettivo(o), 0) / ob.length)}%</> : null}
-              </div>
-            </div>
-          );
-        })}
+      <div style={{ display: "grid", gridTemplateColumns: mobile ? "minmax(0,1fr)" : "repeat(2, minmax(0,1fr))", gap: 16, alignItems: "start" }}>
+        <Card>
+          <Testa t="Da fare oggi" l={spunte.length ? `${fatte} di ${spunte.length}` : null} on={() => vai({ tipo: "oggi" })} />
+          {!daFare.length && <Vuoto>Nessun controllo impostato.</Vuoto>}
+          {daFare.map((x, i) => { const az = d.aziende.find((a) => a.id === x.c.azienda_id); return (
+            <button key={x.c.id} aria-pressed={x.fatto} onClick={() => spunta(x)} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", border: 0, borderTop: i ? `1px solid ${C.bordo}` : 0, background: "none", textAlign: "left", padding: "9px 0", minHeight: 56 }}>
+              <LogoAz a={az} size={30} />
+              <span style={{ flex: 1, minWidth: 0, fontSize: 14.5, lineHeight: 1.3, color: x.fatto ? C.grey : C.text, textDecoration: x.fatto ? "line-through" : "none" }}>{x.c.nome}</span>
+              <span style={{ width: 28, height: 28, borderRadius: "50%", flexShrink: 0, border: x.fatto ? 0 : `2px solid ${C.line}`, background: x.fatto ? "#1f9d63" : "transparent", color: "#fff", display: "grid", placeItems: "center" }}>{x.fatto && <Svg s={16}><path d="M5 12.500l4.500 4.500L19 7.500" /></Svg>}</span>
+            </button>); })}
+        </Card>
+        <Card>
+          <Testa t="Obiettivi" l="Tutti" on={() => vai({ tipo: "obiettivi" })} />
+          {!obN.length && <Vuoto>Nessun obiettivo a numero.</Vuoto>}
+          {obN.slice(0, 4).map((o) => { const p = pctObiettivo(o), az = d.aziende.find((a) => a.id === o.azienda_id); return (
+            <div key={o.id} style={{ padding: "8px 0 10px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}><LogoAz a={az} size={24} /><span style={{ flex: 1, minWidth: 0, fontSize: 14.5, lineHeight: 1.3 }}>{o.titolo}</span><b className="num" style={{ fontSize: 14, fontWeight: 600 }}>{Math.round(p)}%</b></div>
+              <div style={{ height: 7, borderRadius: 7, background: C.soft, marginTop: 9, overflow: "hidden" }}><div style={{ width: p + "%", height: "100%", borderRadius: 7, background: C.green }} /></div>
+              <div style={{ fontSize: 12.5, color: C.grey, marginTop: 6 }}>{num(o.valore_attuale || 0, o.unita)} di {num(o.valore_obiettivo, o.unita)}{o.scadenza ? ` · entro ${data(o.scadenza)}` : ""}</div>
+            </div>); })}
+        </Card>
+      </div>
+
+      <div>
+        <h2 style={{ margin: "8px 2px 12px", fontSize: 16, fontWeight: 650 }}>Aziende</h2>
+        <div style={{ display: "grid", gridTemplateColumns: mobile ? "repeat(2, minmax(0,1fr))" : "repeat(auto-fill, minmax(210px, 1fr))", gap: 12 }}>
+          {stati.map(({ a, fatti: f, totale: t }) => { const p = d.persone.filter((x) => x.azienda_id === a.id), vuoti = p.filter((x) => !x.nome).length; return (
+            <button key={a.id} onClick={() => vai({ tipo: "azienda", id: a.id, tab: "oggi" })} style={{ border: 0, textAlign: "left", background: C.card, borderRadius: 24, padding: 16, display: "flex", flexDirection: "column", minHeight: 138 }}>
+              <span style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}><LogoAz a={a} size={40} />{t > 0 && <Anello pct={(f / t) * 100} size={34} spessore={3} colore={f === t ? C.green : C.text} fondo={C.soft} testo={`${f}/${t}`} />}</span>
+              <b style={{ fontSize: 15, fontWeight: 650, marginTop: "auto", paddingTop: 14, lineHeight: 1.25 }}>{a.nome}</b>
+              <span style={{ fontSize: 12.5, color: C.grey, marginTop: 3 }}>{vuoti ? `${vuoti} ruoli da coprire` : p.length ? "Ruoli tutti coperti" : "Nessun ruolo"}</span>
+            </button>); })}
+        </div>
       </div>
       {modScad && <SceltaAziendaScadenza ctx={ctx} aziende={attive} s={modScad} onClose={() => setModScad(null)} />}
-    </>
+      {incasso && <NuovoIncasso ctx={ctx} onClose={() => setIncasso(false)} />}
+    </div>
   );
+}
+
+// Incassi (linea piena) e spese (tratteggio) degli ultimi 6 mesi
+function Curva({ mesi, inc, usc, alto }) {
+  const [i, setI] = useState(5), W = 600, H = alto, max = Math.max(...inc, ...usc, 1) * 1.12;
+  const x = (k) => 14 + k * (W - 28) / 5, y = (v) => H - 6 - v / max * (H - 18);
+  const riga = (l) => l.map((v, k) => k ? `C${(x(k - 1) + x(k)) / 2},${y(l[k - 1])} ${(x(k - 1) + x(k)) / 2},${y(v)} ${x(k)},${y(v)}` : `M${x(0)},${y(v)}`).join("");
+  return <div style={{ marginTop: 14 }}>
+    <div style={{ display: "flex", flexWrap: "wrap", gap: "2px 16px", fontSize: 12.5, color: "rgba(255,255,255,.7)" }}><span style={{ textTransform: "capitalize" }}>{corto(mesi[i])}</span><span><span style={{ color: "#3ecf8e" }}>●</span> incassi {euro(inc[i])}</span><span><span style={{ color: "#b9b6b2" }}>●</span> spese {euro(usc[i])}</span></div>
+    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={{ width: "100%", height: H, display: "block", marginTop: 6 }} role="img" aria-label={mesi.map((m, k) => `${corto(m)}: incassi ${euro(inc[k])}, spese ${euro(usc[k])}`).join("; ")}>
+      <defs><linearGradient id="gsv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3ecf8e" stopOpacity=".34" /><stop offset="1" stopColor="#3ecf8e" stopOpacity="0" /></linearGradient></defs>
+      <path d={`${riga(inc)}L${x(5)},${H}L${x(0)},${H}Z`} fill="url(#gsv)" /><path d={riga(usc)} fill="none" stroke="#b9b6b2" strokeWidth="2" strokeDasharray="5 6" vectorEffect="non-scaling-stroke" /><path d={riga(inc)} fill="none" stroke="#3ecf8e" strokeWidth="3" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      <line x1={x(i)} x2={x(i)} y1="0" y2={H} stroke="rgba(255,255,255,.22)" vectorEffect="non-scaling-stroke" />
+    </svg>
+    <div style={{ display: "flex", justifyContent: "space-between" }}>{mesi.map((m, k) => <button key={m} aria-pressed={i === k} onClick={() => setI(k)} style={{ border: 0, borderRadius: 999, minWidth: 44, minHeight: 36, fontSize: 12.5, fontWeight: 600, textTransform: "capitalize", background: i === k ? "#fff" : "none", color: i === k ? C.nero : "rgba(255,255,255,.7)" }}>{corto(m)}</button>)}</div>
+  </div>;
 }
 
 function SceltaAziendaScadenza({ ctx, aziende, s, onClose }) {
   const [az, setAz] = useState(aziende.find((a) => a.id === s.azienda_id) || aziende[0]);
   return (
     <>
-      <div style={{ position: "fixed", top: 16, left: "50%", transform: "translateX(-50%)", zIndex: 70, ...vetro, background: "rgba(255,255,255,.95)", borderRadius: 999, padding: 6, display: "flex", gap: 4, maxWidth: "94vw", overflowX: "auto" }}>
-        {aziende.map((a) => <button key={a.id} onClick={() => setAz(a)} style={{ border: "none", borderRadius: 999, padding: "7px 12px", fontSize: 12.5, whiteSpace: "nowrap", background: az?.id === a.id ? C.text : "transparent", color: az?.id === a.id ? "#fff" : C.text }}>{a.nome}</button>)}
+      <div style={{ position: "fixed", top: 16, left: "50%", transform: "translateX(-50%)", zIndex: 90, ...vetro, background: C.card, borderRadius: 999, padding: 6, display: "flex", gap: 4, maxWidth: "94vw", overflowX: "auto" }}>
+        {aziende.map((a) => <button key={a.id} onClick={() => setAz(a)} style={{ border: "none", borderRadius: 999, padding: "7px 12px", fontSize: 12.5, whiteSpace: "nowrap", background: az?.id === a.id ? C.text : "transparent", color: az?.id === a.id ? C.su : C.text }}>{a.nome}</button>)}
       </div>
       {az && <ModificaScadenza key={az.id} ctx={ctx} azienda={az} s={{ ...s, azienda_id: az.id }} onClose={onClose} />}
     </>

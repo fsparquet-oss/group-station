@@ -68,11 +68,11 @@ export function PassoScomodo({ ctx }) {
   }
   const segna = async () => { const { error } = await supabase.from("gs_vita_passi").update({ fatto: !passo.fatto }).eq("id", passo.id); if (error) return alert(error.message); ctx.ricarica(); };
   const cambia = async () => { await supabase.from("gs_vita_passi").delete().eq("id", passo.id); ctx.ricarica(); };
-  const bianco = { border: "none", borderRadius: 999, background: "#fff", color: C.red, fontSize: 14, fontWeight: 650, padding: "10px 18px" };
+  const bianco = { border: "none", borderRadius: 999, background: "#fff", color: "#a51e1e", fontSize: 14, fontWeight: 650, padding: "10px 18px" };
   const vetroR = { border: "1px solid rgba(255,255,255,.35)", borderRadius: 999, background: "transparent", color: "#fff", fontSize: 13.5, fontWeight: 600, padding: "9px 16px" };
 
   return (
-    <div style={{ background: passo?.fatto ? C.dark : C.red, color: "#fff", borderRadius: 24, padding: 20, marginTop: 18 }}>
+    <div style={{ background: passo?.fatto ? C.dark : C.rosso, color: "#fff", borderRadius: 24, padding: 20, marginTop: 18 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
         <div style={{ fontSize: 12, letterSpacing: 1.2, textTransform: "uppercase", color: "rgba(255,255,255,.75)" }}>Il passo scomodo di {giorno === oggi() ? "oggi" : "questo giorno"}</div>
         <div style={{ fontSize: 12, color: "rgba(255,255,255,.75)", whiteSpace: "nowrap" }}>🔥 {serie} di fila · {fatti} fatti</div>
@@ -151,7 +151,7 @@ function Risposta({ passo, ctx }) {
         </div>
       ))}
       <div style={{ display: "flex", gap: 8 }}>
-        <button onClick={salva} disabled={salvo} style={{ border: "none", borderRadius: 999, background: "#fff", color: C.red, fontSize: 14, fontWeight: 650, padding: "10px 18px" }}>{salvo ? "Salvo…" : "Salva"}</button>
+        <button onClick={salva} disabled={salvo} style={{ border: "none", borderRadius: 999, background: "#fff", color: "#a51e1e", fontSize: 14, fontWeight: 650, padding: "10px 18px" }}>{salvo ? "Salvo…" : "Salva"}</button>
         <button onClick={() => setApri(false)} style={{ border: "1px solid rgba(255,255,255,.35)", borderRadius: 999, background: "transparent", color: "#fff", fontSize: 13.5, padding: "9px 16px" }}>Chiudi</button>
       </div>
     </div>
@@ -169,7 +169,7 @@ function Storico({ passi, obiettivi, mobile }) {
   const aree = [...new Set(lista.map((p) => p.area).filter(Boolean))];
   const perArea = aree.map((a) => { const ps = lista.filter((p) => p.area === a); return [a, ps.filter((p) => p.fatto).length, ps.length]; });
   const vis = filtro === "tutti" ? lista : filtro === "saltati" ? lista.filter((p) => !p.fatto) : lista.filter((p) => p.area === filtro);
-  const chip = (on) => ({ border: "none", borderRadius: 999, padding: "6px 12px", fontSize: 12.5, background: on ? "#fff" : "rgba(255,255,255,.12)", color: on ? C.text : "#fff", whiteSpace: "nowrap" });
+  const chip = (on) => ({ border: "none", borderRadius: 999, padding: "6px 12px", fontSize: 12.5, background: on ? "#fff" : "rgba(255,255,255,.12)", color: on ? C.nero : "#fff", whiteSpace: "nowrap" });
 
   return (
     <div style={{ marginTop: 18, borderTop: "1px solid rgba(255,255,255,.2)", paddingTop: 14 }}>

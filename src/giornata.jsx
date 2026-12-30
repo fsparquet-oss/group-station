@@ -7,11 +7,11 @@ import { GG, CAT, categoria, senzaEmoji, ds, piu, lunediDi, mezzogiorno, minuti,
 
 // La giornata (26 dic. 2026): una linea del tempo come l'app Structured, con Google Calendar, cose da fare e abitudini da spuntare.
 export const CSS = `
-.vt{--carta:#fffdfa;--riga:#ece5dc;--ink:#151515;--mut:#79716a;--red:#8c0b0f;color:var(--ink)}
+.vt{--carta:var(--card);--riga:var(--bordo);--ink:var(--testo);--mut:var(--grey);color:var(--ink)}
 .vt *{box-sizing:border-box}.vt .foglio *,.vt .col,.vt .col>*{min-width:0}
 .vt button{font-family:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
 .vt button:focus-visible,.vt a:focus-visible{outline:2px solid var(--red);outline-offset:2px}
-.vt .foglio{background:var(--carta);border-radius:26px;padding:20px;box-shadow:0 12px 34px rgba(90,60,30,.08)}
+.vt .foglio{background:var(--carta);border-radius:26px;padding:20px;box-shadow:inset 0 0 0 1px var(--bordo)}
 .vt .tit{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:17px;font-weight:650;letter-spacing:-.2px;margin:0 0 10px}
 .vt .tit small{font-size:13px;font-weight:450;color:var(--mut)}
 .vt .mut{color:var(--mut);font-size:13.5px}
@@ -22,35 +22,35 @@ export const CSS = `
 .vt .sett{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-top:14px}
 .vt .g{border:0;background:none;padding:6px 0 7px;border-radius:16px;display:grid;justify-items:center;gap:4px;font-size:12px;color:var(--mut)}
 .vt .g b{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:17px;font-weight:600;color:var(--ink)}
-.vt .g.t b{color:var(--red)}.vt .g.on b{background:var(--ink);color:#fff}.vt .g.t.on b{background:var(--red)}
+.vt .g.t b{color:var(--red)}.vt .g.on b{background:var(--ink);color:var(--su)}.vt .g.t.on b{background:var(--rosso);color:#fff}
 .vt .g.fuori{opacity:.35}
 .vt .pt{display:flex;gap:3px;height:5px}.vt .pt i{width:5px;height:5px;border-radius:50%}
-.vt .fr{width:44px;height:44px;border-radius:50%;border:0;background:#f4eee6;font-size:20px;line-height:1}
+.vt .fr{width:44px;height:44px;border-radius:50%;border:0;background:var(--soft);font-size:20px;line-height:1}
 .vt .linea{position:relative;display:grid;grid-template-columns:44px 48px minmax(0,1fr) 44px;column-gap:10px;align-items:center}
 .vt .ora{font-size:12.5px;color:var(--mut);text-align:right;font-variant-numeric:tabular-nums}
 .vt .pill{position:relative;width:48px;border-radius:24px;display:grid;place-items:center;overflow:hidden;color:#fff;z-index:1;border:0;padding:0}
 .vt .vuoto{position:relative;display:grid;grid-template-columns:44px 48px minmax(0,1fr);column-gap:10px;align-items:center;min-height:38px}
-.vt .vuoto::before{content:"";justify-self:center;grid-column:2;height:100%;min-height:38px;border-left:2px dashed #d8cec2}
+.vt .vuoto::before{content:"";justify-self:center;grid-column:2;height:100%;min-height:38px;border-left:2px dashed var(--line)}
 .vt .testo{border:0;background:none;text-align:left;padding:8px 0}
 .vt .testo b{display:block;font-size:16.5px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}.vt .testo span{font-size:13px;color:var(--mut)}
 .vt .fatto b{text-decoration:line-through;text-decoration-thickness:1.5px;color:var(--mut);font-weight:500}
 .vt .ck{width:44px;height:44px;border:0;background:none;padding:0;display:grid;place-items:center}
-.vt .ck i{width:27px;height:27px;border-radius:50%;border:2.5px solid var(--c,#b8ada1);display:grid;place-items:center;transition:background .15s}
-.vt .ck.on i{background:var(--c,#151515)}.vt .ck.on svg{animation:vtck .28s cubic-bezier(.3,1.6,.6,1)}
+.vt .ck i{width:27px;height:27px;border-radius:50%;border:2.5px solid var(--c,var(--grey));display:grid;place-items:center;transition:background .15s}
+.vt .ck.on i{background:var(--c,var(--ink))}.vt .ck.on svg{animation:vtck .28s cubic-bezier(.3,1.6,.6,1)}
 @keyframes vtck{from{transform:scale(.2)}to{transform:none}}
 @media(prefers-reduced-motion:reduce){.vt *{animation:none!important;transition:none!important}}
 .vt .riga{display:flex;align-items:center;gap:8px;border-top:1px solid var(--riga);min-height:50px}.vt .riga:first-of-type{border-top:0}
 .vt .scrivi{display:flex;gap:8px;margin-top:12px}
-.vt .in{width:100%;font:16px/1.4 inherit;font-family:inherit;font-size:16px;color:var(--ink);background:#f6f1ea;border:1.5px solid transparent;border-radius:16px;padding:12px 14px;outline:none}
-.vt .in:focus{border-color:var(--ink)}.vt .in::placeholder{color:#8b8279}
-.vt .tondo{flex:none;width:48px;height:48px;border-radius:50%;border:0;background:var(--ink);color:#fff;font-size:24px;line-height:1}
-.vt .sc{flex:1;min-height:46px;border-radius:14px;border:0;background:#f6f1ea;font-size:13.5px;font-weight:550;display:flex;align-items:center;justify-content:center;gap:6px}
-.vt .sc.on{background:var(--ink);color:#fff}
+.vt .in{width:100%;font:16px/1.4 inherit;font-family:inherit;font-size:16px;color:var(--ink);background:var(--soft);border:1.5px solid transparent;border-radius:16px;padding:12px 14px;outline:none}
+.vt .in:focus{border-color:var(--ink)}.vt .in::placeholder{color:var(--mut)}
+.vt .tondo{flex:none;width:48px;height:48px;border-radius:50%;border:0;background:var(--ink);color:var(--su);font-size:24px;line-height:1}
+.vt .sc{flex:1;min-height:46px;border-radius:14px;border:0;background:var(--soft);font-size:13.5px;font-weight:550;display:flex;align-items:center;justify-content:center;gap:6px}
+.vt .sc.on{background:var(--ink);color:var(--su)}
 .vt .passo{display:grid;grid-template-columns:minmax(0,1fr) 44px 74px 44px;align-items:center;border-top:1px solid var(--riga);min-height:54px;text-align:center}
 .vt .passo>span{text-align:left;font-size:15px}.vt .passo b{font-size:17px;font-weight:650;font-variant-numeric:tabular-nums}.vt .passo b small{font-size:12.5px;font-weight:450;color:var(--mut)}
-.vt .pm{width:40px;height:40px;border-radius:50%;border:0;background:#f4eee6;font-size:19px;line-height:1;justify-self:center}
-.vt .avviso{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(104px + env(safe-area-inset-bottom));z-index:45;background:#151515;color:#fff;border-radius:18px;padding:12px 18px;font-size:14px;width:max-content;max-width:calc(100vw - 32px);box-shadow:0 12px 30px rgba(0,0,0,.25)}
-.vt .avviso a{color:#ffb48a;font-weight:600;white-space:nowrap}
+.vt .pm{width:40px;height:40px;border-radius:50%;border:0;background:var(--soft);font-size:19px;line-height:1;justify-self:center}
+.vt .avviso{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(104px + env(safe-area-inset-bottom));z-index:45;background:var(--ink);color:var(--su);border-radius:18px;padding:12px 18px;font-size:14px;width:max-content;max-width:calc(100vw - 32px);box-shadow:0 12px 30px rgba(0,0,0,.25)}
+.vt .avviso a{color:inherit;text-decoration:underline;font-weight:600;white-space:nowrap}
 `;
 
 const DIS = {
@@ -234,7 +234,7 @@ export function Giornata({ ctx, abitudini, onAbitudini }) {
 
         <section className="foglio">
           <h2 className="tit">Da fare, senza orario<small>{liberi.length ? `${liberi.filter((v) => v.d).length} di ${liberi.length}` : ""}</small></h2>
-          {rimaste.length > 0 && <div style={{ background: "#f6f1ea", borderRadius: 16, padding: "10px 14px", marginBottom: 6, display: "flex", gap: 10, alignItems: "center", justifyContent: "space-between" }}><span style={{ fontSize: 14 }}>{rimaste.length === 1 ? <>Ieri è rimasto: <b>{rimaste[0].x}</b></> : <>Ieri sono rimaste <b>{rimaste.length} cose</b></>}</span><button className="link" style={{ whiteSpace: "nowrap" }} onClick={riporta}>Porta a oggi</button></div>}
+          {rimaste.length > 0 && <div style={{ background: C.soft, borderRadius: 16, padding: "10px 14px", marginBottom: 6, display: "flex", gap: 10, alignItems: "center", justifyContent: "space-between" }}><span style={{ fontSize: 14 }}>{rimaste.length === 1 ? <>Ieri è rimasto: <b>{rimaste[0].x}</b></> : <>Ieri sono rimaste <b>{rimaste.length} cose</b></>}</span><button className="link" style={{ whiteSpace: "nowrap" }} onClick={riporta}>Porta a oggi</button></div>}
           {liberi.map((v) => <div key={v.id} className={"riga" + (v.d ? " fatto" : "")}><button className="testo" style={{ flex: 1 }} onClick={() => setApri(v)}><b>{v.x}</b></button><Spunta on={v.d} colore={CAT[v.cat || categoria(v.x)].c} nome={v.x} onClick={() => spunta(v)} /></div>)}
           {!liberi.length && <p className="mut" style={{ margin: "0 0 4px" }}>Vuoto. Quello che scrivi senza ora finisce qui.</p>}
           <SvuotaTesta iniziale={imp.testa || ""} salva={(t) => t !== (imp.testa || "") && salvaImpostazioni(ctx, { testa: t })} smista={aggiungiRighe} />
@@ -269,7 +269,7 @@ export function Giornata({ ctx, abitudini, onAbitudini }) {
 
 function AnelloG({ p }) {
   const r = 25, c = 2 * Math.PI * r;
-  return <svg width="62" height="62" viewBox="0 0 62 62" role="img" aria-label={`${Math.round(p * 100)} per cento`} style={{ flex: "none" }}><circle cx="31" cy="31" r={r} fill="none" stroke="#efe7dc" strokeWidth="6" />{p > 0 && <circle cx="31" cy="31" r={r} fill="none" stroke="#8c0b0f" strokeWidth="6" strokeLinecap="round" strokeDasharray={`${c * p} ${c}`} transform="rotate(-90 31 31)" style={{ transition: "stroke-dasharray .3s" }} />}<text x="31" y="36" textAnchor="middle" fontSize="15" fontWeight="650" fill="#151515">{Math.round(p * 100)}%</text></svg>;
+  return <svg width="62" height="62" viewBox="0 0 62 62" role="img" aria-label={`${Math.round(p * 100)} per cento`} style={{ flex: "none" }}><circle cx="31" cy="31" r={r} fill="none" stroke="var(--soft)" strokeWidth="6" />{p > 0 && <circle cx="31" cy="31" r={r} fill="none" stroke="var(--red)" strokeWidth="6" strokeLinecap="round" strokeDasharray={`${c * p} ${c}`} transform="rotate(-90 31 31)" style={{ transition: "stroke-dasharray .3s" }} />}<text x="31" y="36" textAnchor="middle" fontSize="15" fontWeight="650" fill="var(--testo)">{Math.round(p * 100)}%</text></svg>;
 }
 
 function Vuoto({ min, da, adesso, onPiu }) {
@@ -311,7 +311,7 @@ function Libro({ imp, salva }) {
   return <div style={{ borderTop: "1px solid var(--riga)", paddingTop: 12 }}>
     <div style={{ display: "flex", gap: 8 }}><input key={"l" + imp.libro} className="in" defaultValue={imp.libro || ""} placeholder="Che libro leggi?" aria-label="Libro" onBlur={(e) => { const n = e.target.value.trim() || null; if (n !== (imp.libro || null)) salva({ libro: n, libro_letto: 0 }); }} />
       <input key={"p" + imp.libro_pagine} className="in" inputMode="numeric" defaultValue={imp.libro_pagine || ""} placeholder="pagine" aria-label="Pagine del libro" style={{ width: 92, flex: "none", textAlign: "center" }} onBlur={(e) => { const n = parseInt(e.target.value, 10) || null; if (n !== (imp.libro_pagine || null)) salva({ libro_pagine: n }); }} /></div>
-    {imp.libro_pagine ? <><div style={{ height: 6, borderRadius: 6, background: "#efe7dc", marginTop: 12, overflow: "hidden" }}><div style={{ width: p + "%", height: "100%", background: "var(--ink)" }} /></div><div className="mut" style={{ marginTop: 6 }}>{imp.libro_letto || 0} di {imp.libro_pagine} pagine</div></> : null}
+    {imp.libro_pagine ? <><div style={{ height: 6, borderRadius: 6, background: C.soft, marginTop: 12, overflow: "hidden" }}><div style={{ width: p + "%", height: "100%", background: "var(--ink)" }} /></div><div className="mut" style={{ marginTop: 6 }}>{imp.libro_letto || 0} di {imp.libro_pagine} pagine</div></> : null}
   </div>;
 }
 
@@ -326,7 +326,7 @@ function SchedaVoce({ v, giorno, onClose, onSalva, onTogli }) {
     <a href={`https://calendar.google.com/calendar/r/day/${giorno.split("-").map(Number).join("/")}`} target="_blank" rel="noreferrer" style={{ fontWeight: 600, fontSize: 14 }}>Apri Google Calendar</a>
   </Modal>;
   const cat = f.cat || categoria(f.x || "");
-  const chip = (on, c = C.text) => ({ border: 0, borderRadius: 999, padding: "10px 14px", fontSize: 13.5, fontWeight: 550, background: on ? c : "#efe8df", color: on ? "#fff" : C.text });
+  const chip = (on, c = C.text) => ({ border: 0, borderRadius: 999, padding: "10px 14px", fontSize: 13.5, fontWeight: 550, background: on ? c : C.soft, color: on ? (c === C.text ? C.su : "#fff") : C.text });
   const ok = () => { if (!f.x.trim()) return alert("Scrivi cosa devi fare"); onSalva({ ...f, x: f.x.trim(), cat }, giorno, g); onClose(); };
   return <Modal title={v.nuova ? "Nuova cosa da fare" : "Modifica"} onClose={onClose}>
     <div style={{ display: "grid", gap: 14 }}>
@@ -363,7 +363,7 @@ export function Ruota({ ctx }) {
   return <section className="foglio" style={{ marginTop: 14 }}>
     <h2 className="tit">Ruota della vita<small>la più bassa: {bassa[0]}</small></h2>
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,270px),1fr))", gap: 14, alignItems: "center" }}>
-      <div>{ruota.map(([a, v]) => <label key={a} style={{ display: "grid", gridTemplateColumns: "76px minmax(0,1fr) 22px", gap: 10, alignItems: "center", fontSize: 14.5, minHeight: 38 }}>{a}<input type="range" min="1" max="10" value={v} style={{ accentColor: "#8c0b0f", width: "100%" }} onChange={(e) => setLoc((x) => ({ ...x, [a]: +e.target.value }))} onPointerUp={salva} onKeyUp={salva} onBlur={salva} /><b>{v}</b></label>)}</div>
-      <svg viewBox="-40 0 380 300" style={{ width: "100%", maxWidth: 340, margin: "auto" }} aria-hidden>{[2.5, 5, 7.5, 10].map((k) => <polygon key={k} points={poli(() => k)} fill="none" stroke="#e2d8cb" />)}<polygon points={poli((w) => w[1])} fill="rgba(140,11,15,.14)" stroke="#8c0b0f" strokeWidth="2" />{ruota.map((w, i) => { const [x, y] = pt(i, 12.6); return <text key={w[0]} x={x} y={y + 4} textAnchor="middle" fontSize="13" fill="#79716a">{w[0]}</text>; })}</svg>
+      <div>{ruota.map(([a, v]) => <label key={a} style={{ display: "grid", gridTemplateColumns: "76px minmax(0,1fr) 22px", gap: 10, alignItems: "center", fontSize: 14.5, minHeight: 38 }}>{a}<input type="range" min="1" max="10" value={v} style={{ accentColor: "var(--rosso)", width: "100%" }} onChange={(e) => setLoc((x) => ({ ...x, [a]: +e.target.value }))} onPointerUp={salva} onKeyUp={salva} onBlur={salva} /><b>{v}</b></label>)}</div>
+      <svg viewBox="-40 0 380 300" style={{ width: "100%", maxWidth: 340, margin: "auto" }} aria-hidden>{[2.5, 5, 7.5, 10].map((k) => <polygon key={k} points={poli(() => k)} fill="none" stroke="var(--line)" />)}<polygon points={poli((w) => w[1])} fill="rgba(140,11,15,.14)" stroke="var(--red)" strokeWidth="2" />{ruota.map((w, i) => { const [x, y] = pt(i, 12.6); return <text key={w[0]} x={x} y={y + 4} textAnchor="middle" fontSize="13" fill="#79716a">{w[0]}</text>; })}</svg>
     </div></section>;
 }

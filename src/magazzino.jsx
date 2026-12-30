@@ -15,10 +15,10 @@ const statoProdotto = (p) => {
   return "ok";
 };
 const STATI = {
-  esaurito: { l: "Esaurito", c: C.red, bg: "rgba(140,11,15,.10)" },
+  esaurito: { l: "Esaurito", c: C.red, bg: "color-mix(in srgb, var(--red) 14%, transparent)" },
   basso: { l: "Sotto scorta", c: C.amber, bg: "rgba(154,106,18,.12)" },
-  vuoto: { l: "A zero", c: C.grey, bg: "rgba(0,0,0,.05)" },
-  ok: { l: "Disponibile", c: C.green, bg: "rgba(47,125,79,.10)" },
+  vuoto: { l: "A zero", c: C.grey, bg: C.soft },
+  ok: { l: "Disponibile", c: C.green, bg: "color-mix(in srgb, var(--green) 14%, transparent)" },
 };
 const n1 = (x) => Number(x || 0).toLocaleString("it-IT", { maximumFractionDigits: 1 });
 // quanto ordinare: torna al doppio della scorta minima, o copre il consumo dell'ultimo mese
@@ -35,7 +35,7 @@ function Tacche({ pct, colore, size = 54 }) {
     <svg width={size} height={size / 2 + 6} viewBox={`0 0 ${size} ${size / 2 + 6}`} aria-hidden>
       {Array.from({ length: n }, (_, i) => {
         const a = Math.PI - (i / (n - 1)) * Math.PI, c = Math.cos(a), s = Math.sin(a);
-        return <line key={i} x1={cx + c * (r - 7)} y1={cy - s * (r - 7)} x2={cx + c * r} y2={cy - s * r} stroke={i < pieni ? colore : "rgba(0,0,0,.12)"} strokeWidth="2.6" strokeLinecap="round" />;
+        return <line key={i} x1={cx + c * (r - 7)} y1={cy - s * (r - 7)} x2={cx + c * r} y2={cy - s * r} stroke={i < pieni ? colore : C.line} strokeWidth="2.6" strokeLinecap="round" />;
       })}
     </svg>
   );
@@ -44,7 +44,7 @@ function Tacche({ pct, colore, size = 54 }) {
 function Icona({ p }) {
   const att = p.categoria === "attrezzo";
   return (
-    <div style={{ width: 46, height: 46, borderRadius: 14, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: att ? C.dark : "rgba(254,127,45,.16)", color: att ? "#fff" : "#b4521a", fontSize: 13.5, fontWeight: 700, letterSpacing: 0.3 }}>
+    <div style={{ width: 46, height: 46, borderRadius: 14, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: att ? C.dark : "rgba(254,127,45,.16)", color: att ? "#fff" : C.orange, fontSize: 13.5, fontWeight: 700, letterSpacing: 0.3 }}>
       {att
         ? <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z" /></svg>
         : iniziali(p.nome)}
@@ -131,7 +131,7 @@ export function PaginaMagazzino({ ctx }) {
             const st = STATI[p.stato], min = Number(p.scorta_minima) || 0, qn = Number(p.quantita) || 0;
             const pct = min > 0 ? (qn / (min * 2)) * 100 : qn > 0 ? 100 : 0;
             return (
-              <div key={p.id} style={{ display: "grid", gridTemplateColumns: m ? "46px minmax(0,1fr) auto" : "46px minmax(0,1.6fr) 120px 90px 110px", gap: 14, alignItems: "center", padding: "12px 6px", borderTop: i ? "1px solid rgba(0,0,0,.06)" : "none" }}>
+              <div key={p.id} style={{ display: "grid", gridTemplateColumns: m ? "46px minmax(0,1fr) auto" : "46px minmax(0,1.6fr) 120px 90px 110px", gap: 14, alignItems: "center", padding: "12px 6px", borderTop: i ? "1px solid var(--bordo)" : "none" }}>
                 <Icona p={p} />
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: 14, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.nome}</div>
@@ -161,7 +161,7 @@ export function PaginaMagazzino({ ctx }) {
           <Card style={{ padding: 18 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <div style={{ fontSize: 16, fontWeight: 600 }}>Da riordinare</div>
-              {riordino.length > 0 && <Chip color="#fff" bg={C.red}>{riordino.length}</Chip>}
+              {riordino.length > 0 && <Chip color="#fff" bg={C.rosso}>{riordino.length}</Chip>}
             </div>
             {!riordino.length && <Vuoto>Tutto sopra la scorta minima 👌</Vuoto>}
             {Object.entries(perFornitore).map(([f, lista]) => (
@@ -189,7 +189,7 @@ export function PaginaMagazzino({ ctx }) {
             {(mag.movimenti || []).slice(0, 12).map((x) => {
               const col = x.tipo === "carico" ? C.green : x.tipo === "uscita" ? C.orange : C.grey;
               return (
-                <div key={x.id} style={{ display: "flex", gap: 10, padding: "8px 0", borderTop: "1px solid rgba(0,0,0,.05)" }}>
+                <div key={x.id} style={{ display: "flex", gap: 10, padding: "8px 0", borderTop: "1px solid var(--bordo)" }}>
                   <div style={{ width: 30, height: 30, borderRadius: "50%", flexShrink: 0, background: col + "22", color: col, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, fontWeight: 700 }}>{x.tipo === "carico" ? "↓" : x.tipo === "uscita" ? "↑" : "≈"}</div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 13, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{x.articolo}</div>

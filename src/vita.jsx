@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { salva, elimina } from "./db";
-import { C, Btn, Card, Field, Modal, Dot, Vuoto, Label, Anello, Segment, vetro, euro, num, data, giorniA, numero } from "./ui";
+import { C, Btn, Card, Field, Modal, Dot, Vuoto, Label, Anello, Segment, vetro, euro, num, data, giorniA, numero, oggi } from "./ui";
+import { Portafoglio, FinestraMovimento } from "./portafoglio";
 import { AnalisiSoldi, BachecaSpunti, SpeseFisse } from "./soldi";
 import { PianoBibbia } from "./bibbia";
 import { Giornata, Ruota, CSS } from "./giornata";
@@ -12,36 +13,27 @@ const AREE = ["Vita con Dio", "Famiglia", "Crescita", "Lavoro", "America", "Stud
 const fmtV = (v, u) => v == null ? "—" : u === "€" ? euro(v) : `${Number(v).toLocaleString("it-IT", { maximumFractionDigits: 1, useGrouping: "always" })}${u ? " " + u : ""}`;
 const pct = (o) => o.valore_obiettivo ? Math.min(100, (Number(o.valore_attuale || 0) / Number(o.valore_obiettivo)) * 100) : 0;
 
-export function PaginaVita({ ctx }) {
+export function PaginaVita({ ctx, tab }) {
   const { d } = ctx;
   const abitudini = d.vita_abitudini.filter((a) => a.attivo !== false);
   const buste = d.vita_obiettivi.filter((o) => o.tipo === "soldi");
   const [modAb, setModAb] = useState(false);
-  const [tab, setTab] = useState("giornata");
   const [modOb, setModOb] = useState(null);
   const [versa, setVersa] = useState(null);
 
   return (
     <div className="vt">
       <style>{CSS}</style>
-      <Segment items={[["giornata", "Giornata"], ["quaderno", "Quaderno"], ["obiettivi", "Obiettivi"], ["soldi", "Soldi"], ["salute", "Salute"], ["bibbia", "Bibbia"]]} value={tab} onChange={setTab} style={{ display: "inline-flex", marginTop: -8 }} />
 
       {tab === "giornata" && <Giornata ctx={ctx} abitudini={abitudini} onAbitudini={() => setModAb(true)} />}
       {tab === "quaderno" && <Quaderno ctx={ctx} abitudini={abitudini} />}
 
-      {tab === "soldi" && <>
-      <div style={{ height: 14 }} />
-      <AnalisiSoldi ctx={ctx} buste={buste} />
-      <div style={{ height: 16 }} />
-      <BachecaSpunti />
-      {/* Buste di risparmio */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "26px 2px 12px" }}><div style={{ fontSize: 18, fontWeight: 600 }}>Buste di risparmio</div><Btn small variant="ghost" onClick={() => setModOb({ tipo: "soldi", area: "Casa", unita: "€", valore_attuale: 0 })}>+ Busta</Btn></div>
-      <div style={{ display: "grid", gridTemplateColumns: ctx.mobile ? "1fr" : "repeat(3, 1fr)", gap: 14 }}>
-        {buste.map((o) => <SchedaObiettivo key={o.id} o={o} onApri={() => setModOb(o)} onVersa={() => setVersa(o)} />)}
-      </div>
-      <div style={{ fontSize: 18, fontWeight: 600, margin: "26px 2px 12px" }}>Spese fisse</div>
-      <SpeseFisse ctx={ctx} />
-      </>}
+      {tab === "soldi" && <Portafoglio ctx={ctx}
+        bustePagina={<>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "2px 2px 12px" }}><div style={{ fontSize: 16, fontWeight: 650 }}>Buste di risparmio</div><Btn small onClick={() => setModOb({ tipo: "soldi", area: "Casa", unita: "€", valore_attuale: 0 })} style={{ minHeight: 40 }}>+ Busta</Btn></div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 280px), 1fr))", gap: 14, marginBottom: 16 }}>{buste.map((o) => <SchedaObiettivo key={o.id} o={o} onApri={() => setModOb(o)} onVersa={() => setVersa(o)} />)}</div>
+          <AnalisiSoldi ctx={ctx} buste={buste} /><div style={{ height: 16 }} /><BachecaSpunti /></>}
+        fissePagina={<SpeseFisse ctx={ctx} />} />}
 
       {tab === "salute" && <Salute ctx={ctx} />}
 
@@ -56,7 +48,7 @@ export function PaginaVita({ ctx }) {
         {gruppiAnno(d.vita_obiettivi).map(([titolo, lista]) => (
           <div key={titolo}>
             <Label style={{ margin: "20px 2px 10px" }}>{titolo}</Label>
-            <div style={{ display: "grid", gridTemplateColumns: ctx.mobile ? "1fr" : "repeat(3, 1fr)", gap: 14 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 270px), 1fr))", gap: 14 }}>
               {lista.map((o) => <SchedaObiettivo key={o.id} o={o} onApri={() => setModOb(o)} onVersa={() => setVersa(o)} />)}
             </div>
           </div>
@@ -66,7 +58,8 @@ export function PaginaVita({ ctx }) {
 
       {modAb && <GestisciAbitudini ctx={ctx} onClose={() => setModAb(false)} />}
       {modOb && <ModificaObVita ctx={ctx} o={modOb} onClose={() => setModOb(null)} />}
-      {versa && <Versa ctx={ctx} o={versa} onClose={() => setVersa(null)} />}
+      {versa && versa.unita === "€" && <FinestraMovimento ctx={ctx} m={{ tipo: "busta", busta_id: versa.id, data: oggi(), conto_id: d.vita_conti.find((c) => c.attivo !== false)?.id ?? null }} conti={d.vita_conti.filter((c) => c.attivo !== false)} onClose={() => setVersa(null)} />}
+      {versa && versa.unita !== "€" && <Versa ctx={ctx} o={versa} onClose={() => setVersa(null)} />}
     </div>
   );
 }
@@ -108,7 +101,7 @@ function SchedaObiettivo({ o, onApri, onVersa }) {
             {o.scadenza ? `entro ${data(o.scadenza)}` : ""}
             {o.unita === "€" && manca != null && mesi && !fatto ? <><br />{euro(Math.ceil(manca / mesi))} al mese per arrivarci</> : null}
           </div>
-          {!fatto && <button onClick={onVersa} style={{ border: "none", borderRadius: 999, background: scuro ? "#fff" : C.text, color: scuro ? C.text : "#fff", fontSize: 12.5, fontWeight: 600, padding: "7px 13px", whiteSpace: "nowrap" }}>{o.unita === "€" ? "+ Versa" : "+ Aggiungi"}</button>}
+          {!fatto && <button onClick={onVersa} style={{ border: "none", borderRadius: 999, background: scuro ? "#fff" : C.text, color: scuro ? C.nero : C.su, fontSize: 12.5, fontWeight: 600, padding: "7px 13px", whiteSpace: "nowrap" }}>{o.unita === "€" ? "+ Versa" : "+ Aggiungi"}</button>}
         </div>
       </div>
     </div>
@@ -167,7 +160,7 @@ function GestisciAbitudini({ ctx, onClose }) {
   const [nuova, setNuova] = useState({ area: "Vita con Dio", tipo: "check", nome: "", unita: "", obiettivo: "" });
   const togli = async (a) => { if (!confirm(`Togliere "${a.nome}"?`)) return; await elimina("gs_vita_abitudini", a.id); await ctx.ricarica(); };
   const cambia = async (a, k, v) => { if ((a[k] || "") === v) return; await salva("gs_vita_abitudini", { id: a.id, [k]: v || null }); await ctx.ricarica(); };
-  const campoMis = { width: "100%", minWidth: 0, border: "none", borderRadius: 10, background: "#fff", padding: "9px 10px", fontSize: 16 };
+  const campoMis = { width: "100%", minWidth: 0, border: "none", borderRadius: 10, background: C.card, color: C.text, padding: "9px 10px", fontSize: 16 };
   const aggiungi = async () => {
     if (!nuova.nome.trim()) return;
     await salva("gs_vita_abitudini", { area: nuova.area, tipo: nuova.tipo, nome: nuova.nome.trim(), minimo: nuova.minimo?.trim() || null, unita: nuova.tipo === "numero" ? nuova.unita || null : null, obiettivo: nuova.tipo === "numero" && nuova.obiettivo !== "" ? Number(nuova.obiettivo) : null, ordine: lista.length + 1 });

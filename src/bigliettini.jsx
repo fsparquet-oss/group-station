@@ -34,7 +34,7 @@ function Bigliettino({ b, persona, puoModificare, onSpunta, onApri, mostraNome }
       <span style={{ position: "absolute", top: -9, left: "50%", transform: `translateX(-50%) rotate(${-giro(b.id)}deg)`, width: 74, height: 20, background: "rgba(255,255,255,.55)", border: "1px solid rgba(255,255,255,.8)", boxShadow: "0 1px 2px rgba(0,0,0,.06)" }} />
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 11, fontWeight: 700, letterSpacing: .8, textTransform: "uppercase", opacity: .75 }}>
         <span>{mostraNome ? persona?.nome || persona?.ruolo || "—" : "Task to do"}</span>
-        {b.urgente && <span style={{ background: C.red, color: "#fff", borderRadius: 999, padding: "2px 8px", letterSpacing: .4 }}>Urgente</span>}
+        {b.urgente && <span style={{ background: C.rosso, color: "#fff", borderRadius: 999, padding: "2px 8px", letterSpacing: .4 }}>Urgente</span>}
       </div>
       <div style={{ fontSize: 17, lineHeight: 1.35, fontWeight: 500, whiteSpace: "pre-line", fontFamily: "'Segoe Print','Bradley Hand','Comic Sans MS',cursive", textDecoration: b.fatto ? "line-through" : "none", flex: 1 }}>{b.testo}</div>
       {b.risposta && <div style={{ fontSize: 12.5, background: "rgba(255,255,255,.5)", borderRadius: 10, padding: "6px 9px" }}>↩ {b.risposta}</div>}
@@ -105,7 +105,7 @@ export function PaginaBigliettini({ ctx }) {
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
       <Card style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", padding: 14 }}>
         <Btn variant="soft" small onClick={() => setGiorno(sposta(giorno, -1))}>‹</Btn>
-        <div style={{ fontSize: 16, fontWeight: 650, textTransform: "capitalize", minWidth: 0, flex: mobile ? 1 : "none" }}>{nomeGiorno(giorno)}</div>
+        <div style={{ fontSize: 16, fontWeight: 650, textTransform: "capitalize", minWidth: 0, flex: mobile ? "1 1 200px" : "none", order: mobile ? -1 : 0 }}>{nomeGiorno(giorno)}</div>
         <Btn variant="soft" small onClick={() => setGiorno(sposta(giorno, 1))}>›</Btn>
         {giorno !== oggi() && <Btn variant="link" small onClick={() => setGiorno(oggi())}>Torna a oggi</Btn>}
         <div style={{ flex: 1 }} />
@@ -125,7 +125,7 @@ export function PaginaBigliettini({ ctx }) {
           return (
             <div key={pid}>
               <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14, flexWrap: "wrap" }}>
-                <span style={{ width: 34, height: 34, borderRadius: "50%", background: C.text, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 650 }}>{(p?.nome || "?")[0]}</span>
+                <span style={{ width: 34, height: 34, borderRadius: "50%", background: C.text, color: C.su, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 650 }}>{(p?.nome || "?")[0]}</span>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: 15, fontWeight: 650 }}>{p?.nome || "—"}</div>
                   <div style={{ fontSize: 12, color: C.grey }}>{p?.ruolo}{az ? " · " + az.nome : ""} · {nonFatti ? `${nonFatti} da fare` : "tutto fatto ✓"}</div>
@@ -152,7 +152,7 @@ export function PaginaBigliettini({ ctx }) {
                   <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                     {persone.filter((p) => p.azienda_id === a.id).map((p) => { const on = form.persone.includes(p.id); return (
                       <button key={p.id} onClick={() => setForm((f) => ({ ...f, persone: on ? f.persone.filter((x) => x !== p.id) : [...f.persone, p.id] }))}
-                        style={{ border: "none", borderRadius: 999, padding: "7px 13px", fontSize: 13, fontWeight: 600, background: on ? C.text : C.soft, color: on ? "#fff" : C.text }}>{p.nome}</button>); })}
+                        style={{ border: "none", borderRadius: 999, padding: "7px 13px", fontSize: 13, fontWeight: 600, background: on ? C.text : C.soft, color: on ? C.su : C.text }}>{p.nome}</button>); })}
                   </div>
                 </div>
               ))}

@@ -4,7 +4,7 @@ import { C, Vuoto, Anello, LogoAz } from "./ui";
 // ─────────────────────────────────────────── ORGANIGRAMMA PER REPARTI
 // In alto chi guida, sotto una colonna per reparto. Le schede restano sempre a grandezza leggibile:
 // se lo spazio non basta (telefono) i reparti si impilano e si aprono con un tocco.
-const LINEA = "#c3bbb2", FASE = { 1: "Subito", 2: "1–3 anni", 3: "3–5 anni" };
+const LINEA = C.line, FASE = { 1: "Subito", 2: "1–3 anni", 3: "3–5 anni" };
 const COL = 196; // larghezza minima di una colonna
 const iniziali = (n) => n.trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join("").toUpperCase();
 
@@ -12,16 +12,16 @@ export function SchedaRuolo({ p, onApri, capo, style }) {
   const vuota = !p.nome;
   return (
     <button onClick={() => onApri(p)} title={(p.compiti || "").split("\n")[0]} style={{
-      display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left", borderRadius: 16, padding: capo ? "11px 14px" : "9px 11px", color: capo ? "#fff" : C.text,
-      background: capo ? C.text : vuota ? "rgba(255,255,255,.4)" : "#fff", border: vuota ? "1.4px dashed #b5aca3" : `1.4px solid ${capo ? C.text : "#fff"}`,
-      boxShadow: vuota ? "none" : "0 4px 14px rgba(70,45,20,.09)", ...style }}>
+      display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left", borderRadius: 16, padding: capo ? "11px 14px" : "9px 11px", color: capo ? C.su : C.text,
+      background: capo ? C.text : vuota ? "transparent" : C.card2, border: vuota ? `1.4px dashed ${C.line}` : `1.4px solid ${capo ? C.text : "var(--bordo)"}`,
+      boxShadow: vuota ? "none" : "none", ...style }}>
       <span style={{ width: 32, height: 32, borderRadius: "50%", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: vuota ? 17 : 11.5, fontWeight: vuota ? 400 : 650,
-        background: capo ? "rgba(255,255,255,.16)" : vuota ? "transparent" : C.text, color: vuota ? "#776f68" : "#fff", border: vuota ? "1.4px dashed #b5aca3" : "none" }}>{vuota ? "+" : iniziali(p.nome)}</span>
+        background: capo ? C.red : vuota ? "transparent" : C.text, color: vuota ? C.grey : C.su, border: vuota ? `1.4px dashed ${C.line}` : "none" }}>{vuota ? "+" : iniziali(p.nome)}</span>
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: "block", fontSize: capo ? 14.5 : 13, fontWeight: 600, lineHeight: 1.25, overflowWrap: "anywhere" }}>{vuota ? p.ruolo : p.nome}</span>
-        <span style={{ display: "block", fontSize: 11.5, lineHeight: 1.3, marginTop: 2, color: capo ? "rgba(255,255,255,.72)" : vuota ? "#776f68" : C.slate }}>{vuota ? `Da coprire${FASE[p.fase] ? " · " + FASE[p.fase].toLowerCase() : ""}` : p.ruolo}</span>
+        <span style={{ display: "block", fontSize: 11.5, lineHeight: 1.3, marginTop: 2, color: capo ? C.su : vuota ? C.grey : C.slate }}>{vuota ? `Da coprire${FASE[p.fase] ? " · " + FASE[p.fase].toLowerCase() : ""}` : p.ruolo}</span>
       </span>
-      {vuota && p.priorita ? <span title={`Da cercare: numero ${p.priorita}`} style={{ flexShrink: 0, minWidth: 21, height: 21, padding: "0 5px", borderRadius: 999, background: C.red, color: "#fff", fontSize: 11, fontWeight: 650, display: "flex", alignItems: "center", justifyContent: "center" }}>{p.priorita}</span> : null}
+      {vuota && p.priorita ? <span title={`Da cercare: numero ${p.priorita}`} style={{ flexShrink: 0, minWidth: 21, height: 21, padding: "0 5px", borderRadius: 999, background: C.rosso, color: "#fff", fontSize: 11, fontWeight: 650, display: "flex", alignItems: "center", justifyContent: "center" }}>{p.priorita}</span> : null}
     </button>
   );
 }
@@ -83,8 +83,8 @@ export function OrgReparti({ pers, onApri }) {
       <div>
         <div style={doppia ? { maxWidth: 250, margin: "0 auto" } : undefined}>
           <SchedaRuolo p={p} onApri={onApri} style={{ borderRadius: "16px 16px 0 0", borderBottom: "none" }} />
-          <button aria-expanded={aperto} onClick={() => setToccati((t) => ({ ...t, [p.id]: !aperto }))} style={{ display: "flex", width: "100%", alignItems: "center", gap: 9, border: "none", borderRadius: "0 0 16px 16px", background: "#e4dcd3", color: C.slate, padding: impilato ? "12px 13px" : "7px 12px", fontSize: 11.5, fontWeight: 550 }}>
-            <span style={{ flex: 1, height: 4, borderRadius: 4, background: "rgba(255,255,255,.85)", overflow: "hidden" }}><span style={{ display: "block", height: "100%", width: `${(coperti / tutti.length) * 100}%`, background: C.text, borderRadius: 4 }} /></span>
+          <button aria-expanded={aperto} onClick={() => setToccati((t) => ({ ...t, [p.id]: !aperto }))} style={{ display: "flex", width: "100%", alignItems: "center", gap: 9, border: "none", borderRadius: "0 0 16px 16px", background: C.line, color: C.slate, padding: impilato ? "12px 13px" : "7px 12px", fontSize: 11.5, fontWeight: 550 }}>
+            <span style={{ flex: 1, height: 4, borderRadius: 4, background: C.soft, overflow: "hidden" }}><span style={{ display: "block", height: "100%", width: `${(coperti / tutti.length) * 100}%`, background: C.text, borderRadius: 4 }} /></span>
             <span style={{ whiteSpace: "nowrap" }}>{coperti} su {tutti.length} coperti</span>
             <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ transform: aperto ? "rotate(180deg)" : "none" }}><path d="M2 4l4 4 4-4" /></svg>
           </button>
@@ -110,7 +110,7 @@ export function OrgReparti({ pers, onApri }) {
       <div>{testa}<Giu />
         {foglie.length > 0 && <>
           <div style={{ border: `1.5px solid ${LINEA}`, borderRadius: 20, padding: "10px 12px 12px", maxWidth: foglie.length > 1 ? 480 : 270, margin: "0 auto" }}>
-            <div style={{ fontSize: 11.5, color: "#776f68", marginBottom: 8, textAlign: "center" }}>In staff a {p.nome || p.ruolo}</div>
+            <div style={{ fontSize: 11.5, color: C.grey, marginBottom: 8, textAlign: "center" }}>In staff a {p.nome || p.ruolo}</div>
             <div style={{ display: "grid", gridTemplateColumns: `repeat(auto-fit, minmax(${largo < 500 ? 200 : 180}px, 1fr))`, gap: 8 }}>{foglie.map((f) => <SchedaRuolo key={f.id} p={f} onApri={onApri} />)}</div>
           </div><Giu /></>}
         {Albero({ p: rami[0] })}
@@ -140,7 +140,7 @@ export function OrgReparti({ pers, onApri }) {
   };
 
   return (
-    <div style={{ background: "rgba(255,255,255,.45)", borderRadius: 26, padding: largo && largo < 500 ? "18px 12px" : "24px 16px" }}>
+    <div style={{ background: C.glass, borderRadius: 26, padding: largo && largo < 500 ? "18px 12px" : "24px 16px" }}>
       {/* funzioni chiamate direttamente, non come componenti: così le schede non si ricreano a ogni tocco */}
       <div ref={box} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 28 }}>
         {radici.length === 0 ? <Vuoto>Organigramma vuoto.</Vuoto> : largo > 0 && radici.map((p) => <div key={p.id}>{Albero({ p, primo: true })}</div>)}
@@ -159,7 +159,7 @@ export function RiepilogoOrg({ a, titolo, pers, onVuote }) {
         <div style={{ fontSize: 18, fontWeight: 650, letterSpacing: -0.3 }}>{titolo}</div>
         <div style={{ fontSize: 13, color: C.slate, marginTop: 3, lineHeight: 1.4 }}>{coperti} coperti · <span onClick={onVuote} style={{ cursor: onVuote ? "pointer" : "default", textDecoration: onVuote ? "underline" : "none", textUnderlineOffset: 3 }}>{vuoti} da coprire</span>{subito > 0 && <> · <b style={{ color: C.red, fontWeight: 600, whiteSpace: "nowrap" }}>{subito} subito</b></>}</div>
       </div>
-      <Anello pct={pers.length ? (coperti / pers.length) * 100 : 0} size={50} spessore={4} colore={C.text} fondo="rgba(0,0,0,.1)" />
+      <Anello pct={pers.length ? (coperti / pers.length) * 100 : 0} size={50} spessore={4} colore={C.text} fondo={C.soft} />
     </div>
   );
 }
@@ -167,7 +167,7 @@ export function RiepilogoOrg({ a, titolo, pers, onVuote }) {
 // Tutto il gruppo: chi guida in alto, poi una scheda per azienda con un pallino per ogni ruolo
 export function OrgAziende({ cima, colonne, onApri, onAzienda }) {
   return (
-    <div style={{ background: "rgba(255,255,255,.45)", borderRadius: 26, padding: "22px 14px 16px" }}>
+    <div style={{ background: C.glass, borderRadius: 26, padding: "22px 14px 16px" }}>
       {cima.map((p, i) => <div key={p.id} style={{ maxWidth: 280, margin: "0 auto" }}>{i > 0 && <Giu />}<SchedaRuolo p={p} onApri={onApri} capo={!!p.nome} /></div>)}
       <Giu h={22} />
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))", gap: 12 }}>
@@ -176,14 +176,14 @@ export function OrgAziende({ cima, colonne, onApri, onAzienda }) {
           const capo = pers.find((p) => !p.responsabile_id || !ids.has(p.responsabile_id));
           const prossimo = pers.filter((p) => !p.nome && p.priorita).sort((x, y) => x.priorita - y.priorita)[0];
           return (
-            <button key={a.id} onClick={() => onAzienda(a)} style={{ textAlign: "left", border: "none", background: "#fff", color: C.text, borderRadius: 20, padding: 16, boxShadow: "0 4px 14px rgba(70,45,20,.09)", display: "flex", flexDirection: "column", gap: 12 }}>
+            <button key={a.id} onClick={() => onAzienda(a)} style={{ textAlign: "left", border: "none", background: C.card, color: C.text, borderRadius: 20, padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
               <span style={{ display: "flex", alignItems: "center", gap: 10, width: "100%" }}>
                 <LogoAz a={a} size={34} />
                 <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontSize: 15, fontWeight: 650 }}>{titolo}</span>
-                  <span style={{ display: "block", fontSize: 12, color: "#776f68", marginTop: 1 }}>{capo?.nome ? `Guida ${capo.nome}` : "Guida da trovare"}</span></span>
+                  <span style={{ display: "block", fontSize: 12, color: C.grey, marginTop: 1 }}>{capo?.nome ? `Guida ${capo.nome}` : "Guida da trovare"}</span></span>
                 <svg width="13" height="13" viewBox="0 0 12 12" fill="none" stroke={C.grey} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M4 2l4 4-4 4" /></svg>
               </span>
-              <span style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>{[...pers].sort((x, y) => !!y.nome - !!x.nome).map((p) => <span key={p.id} style={{ width: 11, height: 11, borderRadius: "50%", background: p.nome ? C.text : "transparent", border: `1.4px solid ${p.nome ? C.text : "#b5aca3"}` }} />)}</span>
+              <span style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>{[...pers].sort((x, y) => !!y.nome - !!x.nome).map((p) => <span key={p.id} style={{ width: 11, height: 11, borderRadius: "50%", background: p.nome ? C.text : "transparent", border: `1.4px solid ${p.nome ? C.text : C.grey}` }} />)}</span>
               <span style={{ fontSize: 12.5, color: C.slate, lineHeight: 1.45 }}>{coperti} su {pers.length} coperti{prossimo && <span style={{ display: "block" }}>Prossimo da cercare: <b style={{ fontWeight: 600 }}>{prossimo.ruolo}</b></span>}</span>
             </button>
           );

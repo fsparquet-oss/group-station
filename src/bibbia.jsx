@@ -72,7 +72,7 @@ export function PianoBibbia({ ctx }) {
           </div>
           {prossimo ? <>
             <div style={{ fontSize: ctx.mobile ? 24 : 30, fontWeight: 500, letterSpacing: -0.6, marginTop: 14, lineHeight: 1.2 }}>{lettura(prossimo)}</div>
-            <button onClick={() => segna(prossimo, true)} style={{ marginTop: 18, border: "none", borderRadius: 999, background: "#fff", color: C.text, fontSize: 14, fontWeight: 600, padding: "11px 20px" }}>✓ Letto</button>
+            <button onClick={() => segna(prossimo, true)} style={{ marginTop: 18, border: "none", borderRadius: 999, background: "#fff", color: C.nero, fontSize: 14, fontWeight: 600, padding: "11px 20px" }}>✓ Letto</button>
           </> : <div style={{ fontSize: 15, marginTop: 14, color: "rgba(255,255,255,.8)" }}>Hai letto tutta la Bibbia, da Genesi ad Apocalisse. Gloria a Dio!</div>}
         </div>
         <Card style={{ display: "flex", alignItems: "center", gap: 18 }}>
@@ -94,7 +94,7 @@ export function PianoBibbia({ ctx }) {
         {lista.map((g) => { const ok = letti.has(g), d = piuGiorni(piano.inizio, g - 1);
           return (
             <div key={g} onClick={() => segna(g, !ok)} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", borderBottom: `1px solid ${C.soft}`, cursor: "pointer" }}>
-              <span style={{ width: 20, height: 20, borderRadius: 6, flexShrink: 0, border: ok ? "none" : `1.5px solid ${C.line}`, background: ok ? C.text : "#fff", color: "#fff", fontSize: 12, display: "flex", alignItems: "center", justifyContent: "center" }}>{ok ? "✓" : ""}</span>
+              <span style={{ width: 20, height: 20, borderRadius: 6, flexShrink: 0, border: ok ? "none" : `1.5px solid ${C.line}`, background: ok ? C.text : "transparent", color: C.su, fontSize: 12, display: "flex", alignItems: "center", justifyContent: "center" }}>{ok ? "✓" : ""}</span>
               <span style={{ width: 52, fontSize: 12, color: C.grey, flexShrink: 0 }}>Giorno {g}</span>
               <span style={{ flex: 1, fontSize: 14, color: ok ? C.grey : C.text, fontWeight: g === prossimo ? 600 : 400 }}>{lettura(g)}</span>
               <span style={{ fontSize: 11.5, color: C.grey, whiteSpace: "nowrap" }}>{new Date(d + "T12:00:00").toLocaleDateString("it-IT", { day: "numeric", month: "short" })}</span>

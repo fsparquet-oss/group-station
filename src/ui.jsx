@@ -1,14 +1,13 @@
 import React, { useEffect } from "react";
 
-// Grafica 23 nov. 2026 (esempi scelti da Fabio): tutto di vetro su sfondo caldo sfumato con bagliore arancio,
-// schede chiare trasparenti, schede scure di vetro fumé per i numeri importanti, pillole. Rosso solo per gli avvisi.
-// Le schede con C.card / C.dark prendono la sfocatura dal foglio di stile in index.html (stessi valori rgba).
+// Grafica 30 dic. 2026: i colori veri stanno in tema.css (scuro e chiaro). Regola: sopra C.text si scrive con C.su, sopra un bianco fisso con C.nero.
+// C.red è per testi e segni, C.rosso per gli sfondi pieni con scritta bianca. C.dark resta scura in tutti e due i temi.
 export const C = {
-  bg: "rgba(255,255,255,.38)", card: "rgba(255,255,255,.52)", glass: "rgba(255,255,255,.22)", text: "#151515", slate: "#3b3b3b", red: "#8c0b0f",
-  grey: "#8a8580", line: "#ddd6cf", soft: "rgba(255,255,255,.72)", green: "#2f7d4f", amber: "#9a6a12", dark: "rgba(28,27,27,.84)", orange: "#fe7f2d",
+  bg: "var(--fondo)", card: "var(--card)", card2: "var(--card2)", glass: "var(--glass)", text: "var(--testo)", su: "var(--su)", nero: "#151517", slate: "var(--slate)", red: "var(--red)", rosso: "var(--rosso)",
+  grey: "var(--grey)", line: "var(--line)", soft: "var(--soft)", green: "var(--green)", amber: "var(--amber)", dark: "var(--scura)", orange: "var(--orange)", bordo: "var(--bordo)",
 };
 export const blur = (n = 22) => ({ backdropFilter: `blur(${n}px) saturate(1.4)`, WebkitBackdropFilter: `blur(${n}px) saturate(1.4)` });
-export const vetro = { background: C.glass, ...blur(26), border: "1px solid rgba(255,255,255,.55)" };
+export const vetro = { background: C.glass, ...blur(26), border: "1px solid var(--bordo)" };
 
 // Anello di avanzamento (es. 3/5)
 export function Anello({ pct = 0, size = 34, spessore = 3, colore = "#fff", fondo = "rgba(255,255,255,.25)", testo }) {
@@ -34,7 +33,7 @@ export function Linee({ serie, etichette, evidenzia, altezza = 120 }) {
         {evidenzia != null && <><line x1={x(evidenzia)} x2={x(evidenzia)} y1={y(serie[0].valori[evidenzia])} y2={H} stroke={C.text} strokeWidth="1" strokeDasharray="2 3" /><circle cx={x(evidenzia)} cy={y(serie[0].valori[evidenzia])} r="3.5" fill={C.text} /></>}
       </svg>
       <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 2px 0" }}>
-        {etichette.map((e, i) => <span key={i} style={{ width: 22, height: 22, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11.5, background: i === evidenzia ? C.text : "transparent", color: i === evidenzia ? "#fff" : C.slate }}>{e}</span>)}
+        {etichette.map((e, i) => <span key={i} style={{ width: 22, height: 22, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11.5, background: i === evidenzia ? C.text : "transparent", color: i === evidenzia ? C.su : C.slate }}>{e}</span>)}
       </div>
     </div>
   );
@@ -85,7 +84,7 @@ export const coloreEsito = { verde: C.green, rosso: C.red, neutro: C.slate, vuot
 export function Logo({ size = 26 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden>
-      <circle cx="16" cy="16.5" r="9.5" fill="none" stroke="#c9c8c6" strokeWidth="1.6" />
+      <circle cx="16" cy="16.5" r="9.5" fill="none" stroke="var(--line)" strokeWidth="1.6" />
       <circle cx="16" cy="16.5" r="3.6" fill={C.red} />
       <circle cx="16" cy="7" r="3" fill={C.text} /><circle cx="7.8" cy="21.25" r="3" fill={C.text} /><circle cx="24.2" cy="21.25" r="3" fill={C.red} />
     </svg>
@@ -101,8 +100,8 @@ export const Label = ({ n, children, color = C.grey, style }) => (
 export function Tile({ label, n, value, color, bg = C.card, onClick, style, small }) {
   return (
     <div onClick={onClick} style={{ background: bg, borderRadius: 20, padding: small ? "12px 14px" : "16px 18px", cursor: onClick ? "pointer" : "default", minWidth: 0, ...style }}>
-      <Label n={n} color={bg === C.red || bg === C.text ? "rgba(255,255,255,.75)" : C.grey}>{label}</Label>
-      <div style={{ fontSize: small ? 22 : 38, fontWeight: 250, letterSpacing: -1, marginTop: small ? 4 : 6, color: color || (bg === C.red || bg === C.text ? "#fff" : C.text), whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{value}</div>
+      <Label n={n} color={bg === C.red ? "rgba(255,255,255,.75)" : C.grey}>{label}</Label>
+      <div style={{ fontSize: small ? 22 : 38, fontWeight: 400, letterSpacing: -1, marginTop: small ? 4 : 6, color: color || (bg === C.red ? "#fff" : bg === C.text ? C.su : C.text), whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{value}</div>
     </div>
   );
 }
@@ -111,23 +110,23 @@ export function Tile({ label, n, value, color, bg = C.card, onClick, style, smal
 export function Segment({ items, value, onChange, accent = C.text, style }) {
   return (
     <div style={{ display: "flex", gap: 4, ...vetro, borderRadius: 999, padding: 5, overflowX: "auto", maxWidth: "100%", ...style }}>
-      {items.map(([k, l]) => <button key={k} onClick={() => onChange(k)} style={{ border: "none", borderRadius: 999, padding: "9px 16px", fontSize: 14.5, fontWeight: value === k ? 600 : 500, whiteSpace: "nowrap", background: value === k ? accent : "transparent", color: value === k ? "#fff" : C.text }}>{l}</button>)}
+      {items.map(([k, l]) => <button key={k} onClick={() => onChange(k)} style={{ border: "none", borderRadius: 999, padding: "9px 16px", fontSize: 14.5, fontWeight: value === k ? 600 : 500, whiteSpace: "nowrap", background: value === k ? accent : "transparent", color: value === k ? C.su : C.text }}>{l}</button>)}
     </div>
   );
 }
 
 // Pulsante rosso fisso in basso (es. "+ Ruolo", "+ Scadenza")
 export const Fab = ({ children, onClick }) => (
-  <button onClick={onClick} style={{ position: "fixed", bottom: window.innerWidth < 860 ? "calc(92px + env(safe-area-inset-bottom))" : 22, left: "50%", transform: "translateX(-50%)", zIndex: 30, border: "none", borderRadius: 999, background: C.text, color: "#fff", fontSize: 15, fontWeight: 600, padding: "14px 24px", boxShadow: "0 10px 30px rgba(0,0,0,.25)" }}>{children}</button>
+  <button onClick={onClick} style={{ position: "fixed", bottom: window.innerWidth < 860 ? "calc(92px + env(safe-area-inset-bottom))" : 22, left: "50%", transform: "translateX(-50%)", zIndex: 30, border: "none", borderRadius: 999, background: C.text, color: C.su, fontSize: 15, fontWeight: 600, padding: "14px 24px", boxShadow: "var(--ombra)" }}>{children}</button>
 );
 
 export function Btn({ children, variant = "dark", small, style, ...p }) {
   const v = {
-    dark: { background: C.text, color: "#fff", border: "none" },
-    red: { background: C.red, color: "#fff", border: "none" },
-    ghost: { background: C.card, color: C.text, border: "none" },
+    dark: { background: C.text, color: C.su, border: "none" },
+    red: { background: C.rosso, color: "#fff", border: "none" },
+    ghost: { background: C.card2, color: C.text, border: "none", boxShadow: "inset 0 0 0 1px var(--bordo)" },
     soft: { background: C.soft, color: C.text, border: "none" },
-    slate: { background: C.slate, color: "#fff", border: "none" },
+    slate: { background: C.slate, color: C.su, border: "none" },
     link: { background: "none", color: C.red, border: "none", padding: 0 },
   }[variant];
   return <button {...p} style={{ borderRadius: 999, padding: small ? "6px 13px" : "10px 18px", fontSize: small ? 12.5 : 14, fontWeight: 600, whiteSpace: "nowrap", ...v, ...style }}>{children}</button>;
@@ -138,7 +137,7 @@ export function Card({ children, style, ...p }) {
 }
 
 export const etichetta = { fontSize: 12, fontWeight: 600, color: C.slate, marginBottom: 5, display: "block" };
-const campo = { width: "100%", padding: "12px 16px", borderRadius: 999, border: "1px solid rgba(255,255,255,.9)", background: C.soft, color: C.text, outline: "none" };
+const campo = { width: "100%", padding: "12px 16px", borderRadius: 999, border: "1px solid transparent", background: C.soft, color: C.text, outline: "none" };
 
 export function Field({ label, value, onChange, type = "text", placeholder, area, options, style, hint }) {
   return (
@@ -161,11 +160,11 @@ export function Field({ label, value, onChange, type = "text", placeholder, area
 export function Modal({ title, onClose, children, wide }) {
   useEffect(() => { const f = (e) => e.key === "Escape" && onClose(); window.addEventListener("keydown", f); return () => window.removeEventListener("keydown", f); }, [onClose]);
   return (
-    <div onMouseDown={(e) => e.target === e.currentTarget && onClose()} style={{ position: "fixed", inset: 0, background: "rgba(40,30,20,.22)", ...blur(6), zIndex: 50, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "6vh 14px", overflowY: "auto" }}>
-      <div style={{ background: "rgba(252,250,247,.9)", ...blur(30), border: "1px solid rgba(255,255,255,.9)", borderRadius: 28, width: "100%", maxWidth: wide ? 760 : 520, padding: 24, boxShadow: "0 24px 70px rgba(60,40,20,.2)" }}>
+    <div className="gs-velo" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="gs-foglio" role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : undefined} style={{ maxWidth: wide ? 760 : 520 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
           <div style={{ fontSize: 18, fontWeight: 700 }}>{title}</div>
-          <button onClick={onClose} style={{ border: "none", background: "rgba(0,0,0,.06)", width: 32, height: 32, borderRadius: "50%", fontSize: 15 }}>✕</button>
+          <button onClick={onClose} aria-label="Chiudi" style={{ border: "none", background: C.soft, width: 40, height: 40, flexShrink: 0, borderRadius: "50%", fontSize: 15 }}>✕</button>
         </div>
         {children}
       </div>
@@ -177,7 +176,7 @@ export function Chip({ children, color = C.slate, bg, style, onClick }) {
   return <span onClick={onClick} style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11.5, fontWeight: 600, color, background: bg || C.soft, borderRadius: 999, padding: "3px 10px", whiteSpace: "nowrap", cursor: onClick ? "pointer" : "default", ...style }}>{children}</span>;
 }
 
-export const Dot = ({ color, size = 8 }) => <span style={{ width: size, height: size, borderRadius: "50%", background: color, display: "inline-block", flexShrink: 0 }} />;
+export const Dot = ({ color, size = 8 }) => <span style={{ width: size, height: size, borderRadius: "50%", background: color, boxShadow: "0 0 0 1.5px var(--line)", display: "inline-block", flexShrink: 0 }} />;
 
 // Logo originale dell'azienda accanto al nome (se manca, il pallino del suo colore)
 export function LogoAz({ a, size = 22 }) {
