@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { supabase } from "./supabase";
 import { salva, elimina } from "./db";
 import { C, Btn, Card, Field, Modal, Segment, LogoAz, euro, euroC, numero, oggi, giorniA } from "./ui";
@@ -242,6 +242,15 @@ export function pallaDiNeve(d) {
   const attacco = vivi[0] ? Math.min(vivi[0].r + vivi[0].delMese, forza - somma(vivi.slice(1), (y) => Math.min(y.rata, y.r))) : 0;
   return { vivi, casa, chiusi, extra, forza, attacco, resta: somma(vivi, (y) => y.r), totale: somma(tutti, (y) => y.x.totale), libero: fine == null ? null : fra(fine), prima: fine != null && fineRate != null ? fineRate - fine : null };
 }
+// Quanto serve al mese per chiudere tutto entro la fine di quel mese ("2027-12"). Questo mese contano solo le rate ancora da pagare.
+export function serveEntro(n, entro) {
+  const M = oggi().slice(0, 7), k = (Number(entro.slice(0, 4)) - Number(M.slice(0, 4))) * 12 + Number(entro.slice(5, 7)) - Number(M.slice(5, 7));
+  if (k < 0) return { passata: true };
+  if (!k) return { k, forza: n.resta };
+  const rate = n.forza - n.extra, dopo = n.resta - somma(n.vivi.filter((y) => !y.pagata), (y) => Math.min(y.r, y.rata));
+  const extra = Math.max(0, Math.ceil(dopo / k - rate - .001));
+  return { k, rate, extra, forza: rate + extra };
+}
 const meseAnno = (f) => f.toLocaleDateString("it-IT", { month: "long", year: "numeric" });
 const FONDO = 1000, eFondo = (o) => o.tipo === "soldi" && /emergenz/i.test(o.titolo);
 
@@ -272,6 +281,7 @@ export function PaginaDebiti({ ctx }) {
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 14 }}><Btn onClick={() => setTanti(true)} style={{ minHeight: 46 }}>+ Inserisci debiti</Btn></div>
     </Card>}
 
+    {n.resta > 0 && n.vivi.length > 0 && <Entro ctx={ctx} n={n} />}
     {tardi.length > 0 && <Card style={{ boxShadow: "inset 0 0 0 1.5px var(--red)" }}><Capo t="Prima recupera le rate in ritardo"><span className="num" style={{ fontWeight: 600, color: C.red }}>{euroC(somma(tardi, (y) => Math.min(y.r, y.rata - y.delMese)))}</span></Capo>
       {tardi.map((y) => <div key={y.x.id} className="mv"><span className="tx"><b>{y.x.nome}</b><span>{euroC(Math.min(y.r, y.rata - y.delMese))} · in ritardo di {-y.g} {y.g === -1 ? "giorno" : "giorni"}</span></span><Btn small style={{ minHeight: 44 }} onClick={() => paga(y, y.rata - y.delMese)}>Paga</Btn></div>)}</Card>}
     {!vuoto && prima1 && <Passi ctx={ctx} n={n} vuoto={vuoto} />}
@@ -306,9 +316,36 @@ export function PaginaDebiti({ ctx }) {
   </div>;
 }
 
+// Chiudere tutto entro un mese scelto: quanto mettere nei debiti ogni mese
+const MESI_IT = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
+function Entro({ ctx, n }) {
+  const M = oggi().slice(0, 7), entro = ((ctx.d.vita_impostazioni || [])[0]?.debiti_entro || "").slice(0, 7);
+  const tra = (m) => { const f = new Date(M + "-15T12:00:00"); f.setMonth(f.getMonth() + m); return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, "0")}`; };
+  const metti1 = (m) => salvaImpostazioni(ctx, { debiti_entro: m ? m + "-01" : null });
+  const c = entro ? serveEntro(n, entro) : null, anno = Number(M.slice(0, 4)), nome = entro && `${MESI_IT[Number(entro.slice(5)) - 1]} ${entro.slice(0, 4)}`;
+  const anni = [...new Set([...Array.from({ length: 11 }, (_, i) => anno + i), ...(entro ? [Number(entro.slice(0, 4))] : [])])].sort();
+  const basta = c && c.k > 0 && n.extra >= c.extra;
+  return <Card><Capo t="Voglio chiudere tutto entro">{entro && <button className="lk" style={{ minHeight: 44 }} onClick={() => metti1(null)}>Togli</button>}</Capo>
+    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{[[6, "6 mesi"], [12, "1 anno"], [24, "2 anni"], [36, "3 anni"]].map(([m, t]) => { const on = entro === tra(m); return <button key={m} className="chipS" aria-pressed={on} onClick={() => metti1(tra(m))} style={{ minHeight: 44, ...(on && { background: C.text, color: C.su }) }}>{t}</button>; })}</div>
+    {!entro && <p className="mut" style={{ margin: "12px 0 0", lineHeight: 1.5 }}>Scegli un tempo e ti dico quanto mettere ogni mese. Poi puoi cambiare mese e anno.</p>}
+    {entro && <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 8, marginTop: 12 }}>
+      <Field label="Mese" value={entro.slice(5)} onChange={(v) => metti1(`${entro.slice(0, 4)}-${v}`)} options={MESI_IT.map((x, i) => ({ value: String(i + 1).padStart(2, "0"), label: x }))} />
+      <Field label="Anno" value={entro.slice(0, 4)} onChange={(v) => metti1(`${v}-${entro.slice(5)}`)} options={anni.map((x) => ({ value: String(x), label: String(x) }))} /></div>}
+    {c?.passata && <p style={{ margin: "14px 0 0", fontSize: 15, color: C.red }}>{nome} è già passato: scegli un mese più avanti.</p>}
+    {c && !c.passata && <div style={{ background: C.soft, borderRadius: 18, padding: "14px 16px", marginTop: 14 }}>
+      <div className="mut">{c.k ? "Devi mettere nei debiti" : "Devi dare tutto questo mese"}</div>
+      <div className="num" style={{ fontSize: 34, fontWeight: 600, lineHeight: 1.2, marginTop: 2 }}>{euroC(c.forza)}{c.k > 0 && <span className="mut" style={{ fontSize: 15, letterSpacing: 0 }}> al mese</span>}</div>
+      {c.k > 0 && <div className="mut" style={{ marginTop: 6, lineHeight: 1.5 }}>Circa {euro(Math.ceil(c.forza * 12 / 52))} a settimana, {c.k === 1 ? "per 1 mese" : `per ${c.k} mesi`}, da {MESI_IT[Number(tra(1).slice(5)) - 1]} a fine {nome}.{c.rate > 0 ? ` ${euroC(c.rate)} sono le rate minime, ${euroC(c.extra)} in più.` : ""} Senza interessi{n.casa.length ? " e senza il mutuo" : ""}.</div>}
+    </div>}
+    {c?.k > 0 && (basta ? <p style={{ margin: "14px 0 0", fontSize: 14.5, lineHeight: 1.5, color: "var(--green)", fontWeight: 600 }}>Con {euroC(n.forza)} al mese ci arrivi{n.libero ? `: finisci a ${meseAnno(n.libero)}` : ""}.</p>
+      : <><p className="mut" style={{ margin: "14px 0 10px", lineHeight: 1.5 }}>{n.forza > 0 ? `Nel piano ora hai ${euroC(n.forza)} al mese: ne mancano ${euroC(c.forza - n.forza)}.` : "Nel piano ora non hai ancora messo niente."}</p><Btn style={{ minHeight: 46 }} onClick={() => salvaImpostazioni(ctx, { extra_debiti: c.extra })}>Metti {euroC(c.forza)} al mese nel piano</Btn></>)}
+  </Card>;
+}
+
 // Quanto in più ogni mese: cambia subito la data in cui sei libero
 function Extra({ ctx, n }) {
   const { d } = ctx, [t, setT] = useState(scrivi(n.extra || ""));
+  useEffect(() => setT(scrivi(n.extra || "")), [n.extra]);
   const metto = (v) => { setT(scrivi(v || "")); salvaImpostazioni(ctx, { extra_debiti: v || null }); };
   const lascia = () => { const v = t === "" ? 0 : numero(t); if (!(v >= 0)) return setT(scrivi(n.extra || "")); if (v !== n.extra) metto(v); };
   // media messa nelle altre buste negli ultimi 3 mesi interi: Ramsey la sposta qui finché ci sono debiti
